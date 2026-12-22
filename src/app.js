@@ -58,7 +58,7 @@ function load() {
 function recompute() {
   const now = getNow()
   const date = londonParts(now).date
-  schedule = plan(state,date === state.settings.date && !state.tasks.D40?.actualFinish ? now : null)
+  schedule = plan(state,state.tasks.D40?.actualFinish ?? (date === state.settings.date ? now : null))
   scheduleMinute = Math.floor(now / 60000)
 }
 function persist() {

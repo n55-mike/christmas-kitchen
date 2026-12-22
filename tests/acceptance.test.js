@@ -643,3 +643,49 @@ test('A low hot-hold reading can be dealt with, so carving and the Yorkshires ar
   assert.deepEqual(unsettledLow(state,['BEEF'],at('17:36')),['BEEF'],'a new low reading needs a new decision')
   assert.throws(() => parseBackup({...state,holds:{BEEF:[{time:1,temp:60,action:'ignore'}]}}),/Invalid/)
 })
+
+test('Holding logs are optional through service, but known lows and final cooking checks still matter', () => {
+  const state = configured()
+  const {byId} = plan(state)
+  const finish = id => finishBlockers(byId[id],state,at('18:00'))
+  for (const id of ['D21','D25']) assert.ok(finish(id).some(x => x.includes('three thick locations')))
+  for (const id of ['DHOLD','D36','D38']) assert.deepEqual(finish(id),[])
+  assert.equal(finish('D40').length,1)
+  state.tasks.D40 = {readiness:{confirmed:true}}
+  assert.deepEqual(finish('D40'),[])
+  state.holds.PORK = [{time:at('17:45'),temp:60}]
+  for (const id of ['D38','D40']) assert.ok(finish(id).some(x => x.includes('PORK')))
+  state.holds.PORK.push({time:at('17:48'),temp:68})
+  assert.deepEqual(finish('D40'),[])
+})
+
+test('Five missed probes do not delay dinner or change the saved record', () => {
+  const state = configured()
+  const missed = ['D09','D09B','D13','D17','D17B']
+  const now = at('16:46')
+  for (const task of plan(state).tasks) {
+    if (missed.includes(task.id) || task.end > minute('16:45')) continue
+    state.tasks[task.id] = {actualStart:at('00:00') + task.start*60000,actualFinish:at('00:00') + task.end*60000}
+  }
+  const live = plan(state,now)
+  assert.equal(live.forecast,at('18:00'))
+  for (const id of missed) {
+    assert.equal(live.byId[id].status,'missed')
+    assert.equal(state.tasks[id],undefined)
+    assert.ok(!live.cook.some(t => t.id === id))
+  }
+  assert.equal(live.byId.D21.status,'pending')
+  state.tasks.D09 = {deferredUntil:at('16:55')}
+  assert.equal(plan(state,now).byId.D09.status,'pending')
+})
+
+test('An omitted hot-hold reminder allows carving after the minimum rest', () => {
+  const state = configured()
+  state.tasks.D21 = completed('16:45','16:50',{readiness:{BEEF:safe()}})
+  state.tasks.D34 = completed('17:35','17:39')
+  state.tasks.DHOLD = {skipped:'No reading'}
+  const p = plan(state)
+  assert.deepEqual(startBlockers(p.byId.D36,state,p,at('17:39')),[])
+  state.tasks.D21.actualFinish = at('17:20')
+  assert.ok(startBlockers(p.byId.D36,state,p,at('17:39')).length)
+})

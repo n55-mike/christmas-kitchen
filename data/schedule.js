@@ -125,17 +125,17 @@ export const cookingTasks = [
   day('D31','17:20',4,'Start the sprout water and pancetta','Bring water to a boil on hob 1. Fry pancetta on hob 2 and log when it goes in. Stir both gravies.','SPROUT',[edge('D30')],'pancetta',6),
   day('D28R','17:24',2,'Turn both trays','Turn the carrots and parsnips, then give the potatoes a shake. Keep oven B at 190°C fan.','ROOT',[edge('D24R',16),edge('DREHEAT',14)]),
   day('D32','17:26',2,'Set oven A for the Yorkshires','Check A is free and use the packet temperature.','YORK',[edge('D25')],null,20),
-  day('DHOLD','17:28',2,'Check the beef and the two sides','Check the beef, cabbage and purée are holding at 63°C or above. Shut the cool box again straight away. Give the gravies a stir.','BEEF',[edge('D21',25),edge('D30')],'earlyHold'),
+  day('DHOLD','17:28',2,'Check hot food (optional)','Keep the beef, cabbage and purée hot. If you probe them, aim for 63°C or above and close the cool box straight away. Stir the gravies.','BEEF',[edge('D21',25),edge('D30')],'earlyHold'),
   day('D33','17:30',4,'Check the gravies and blanch the sprouts','Check both gravies are steaming and keep them hot. Log the rolling boil as the sprouts go in. Once the pancetta is golden after at least 6 minutes, add the chestnuts for 2 minutes.','SPROUT',[edge('D31',6),edge('D27',15,'start')],'sproutStart',[4,5]),
   day('D30H','17:34',1,'Glaze the carrots and parsnips','Drizzle with honey for the last 10 minutes.','ROOT',[edge('D24R',26),edge('D28R')],null,10),
   day('D34','17:35',4,'Drain and finish the sprouts','Drain after 4–5 minutes. Toss with the pancetta, chestnuts and butter for 3–5 minutes, then keep hot.','SPROUT',[edge('D33',5,'start'),edge('D33',1)],'sproutFinish'),
-  day('D36','17:39',5,'Carve the beef','Take the beef out of the cool box. Remove string, carve across the grain and transfer to a prewarmed platter. Save the juices.','BEEF',[edge('D21',25),edge('DHOLD'),edge('D34')],'beefHold'),
+  day('D36','17:39',5,'Carve the beef','Take the beef out of the cool box. Remove string, carve across the grain and transfer to a prewarmed platter. Save the juices.','BEEF',[edge('D21',25),edge('D34')],'beefHold'),
   day('DPOTOUT','17:44',1,'Check the roast potatoes','Break open a large potato. If steaming hot throughout and crisp, take the tray out. Otherwise give it longer.','POT',[edge('DREHEAT',30),edge('D28R')],'crisp'),
   day('D33R','17:45',1,'Finish the carrots and parsnips','When tender and glazed, take them out and toss with the vinegar. Keep hot.','ROOT',[edge('D24R',35),edge('D30H',10)],'roots'),
   day('D37','17:46',1,'Put the pre-baked Yorkshires in oven A','Check the temperature. Tap Mark done once the tray is in to start the packet timer.','YORK',[edge('D32',20,'start'),edge('D36'),edge('D33R'),edge('DPOTOUT')],'heat',[7,7]),
   day('D38','17:47',5,'Carve porchetta','Carve onto a prewarmed platter after the minimum rest. Add both sets of resting juices to the gravies and bring back to steaming.','PORK',[edge('D25',20),edge('D37')],'porkHold'),
   day('D39','17:54',2,'Take out the Yorkshires','Remove the puddings when the packet timer rings. Check the gravies are steaming and pour into warm jugs.','YORK',[edge('D37',7),edge('D38'),edge('D33')],'packet'),
-  day('D40','17:56',4,'Serve dinner','Check held food temperatures, verify gravies are steaming and serve with apple sauce and horseradish. Chill leftovers promptly within two hours.','SAUCE',[edge('D39'),edge('D34')],'service')
+  day('D40','17:56',4,'Serve dinner','Check the food is ready and the gravies are steaming, and serve with apple sauce and horseradish. Chill leftovers promptly within two hours.','SAUCE',[edge('D39'),edge('D34')],'service')
 ]
 
 // Calendars reserve exclusive appliances across the intervening active steps.

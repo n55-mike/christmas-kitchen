@@ -5,7 +5,7 @@ export const safetyPairs = [[60,2700],[65,600],[70,120],[75,30],[80,6]]
 export const coreReady = readings => Array.isArray(readings) && readings.length >= 3
   && readings.every(reading => safetyPairs.some(([temp,seconds]) => reading.temp >= temp && reading.seconds >= seconds))
 const elapsed = (now,start,minutes) => Number.isFinite(start) && now >= start + minutes * 60000
-const recent = (now,time,minutes) => Number.isFinite(time) && time <= now && elapsed(time,now - minutes * 60000,0)
+
 
 // Hot food may drop below 63°C once, for up to two hours, before it is served.
 // Count from the moment the dish left the heat, which is always the earlier time.
@@ -109,16 +109,6 @@ export function finishBlockers(task,state,now) {
   const time = (minutes,start = record.actualStart) => {
     if (!elapsed(now,start,minutes)) result.push('Wait for ' + minutes + ' full min from the recorded start.')
   }
-  const hot = (ids,freshness = 10) => {
-    for (const id of ids) {
-      if (lowHoldSettled(state,id,now)) continue
-      const check = state.holds[id]?.at(-1)
-      const source = state.tasks[holdItems[id].from]?.actualFinish
-      if (!check || !recent(now,check.time,freshness) || check.temp < 63 || (source != null && check.time < source)) {
-        result.push(id + ' needs a recent hot-hold reading of at least 63°C.')
-      }
-    }
-  }
   const addChecks = key => {
     if (!Array.isArray(ready[key]) || ready[key].length === 0) result.push('Record the latest ' + key.toLowerCase() + ' reading.')
   }
@@ -155,22 +145,19 @@ export function finishBlockers(task,state,now) {
       time(3)
       explicit('Confirm the sprouts are hot and finished after tossing.')
       break
-    case 'earlyHold': hot(['BEEF','CABBAGE','PUREE']); break
+    case 'earlyHold':
     case 'beefHold':
-    case 'porkHold': {
-      const id = task.readinessGate === 'beefHold' ? 'BEEF' : 'PORK'
-      const ref = id === 'BEEF' ? 'D21' : 'D25'
-      const preferredRest = id === 'BEEF' ? 35 : 30
-      if (elapsed(now,state.tasks[ref]?.actualFinish,preferredRest)) hot([id],5)
+    case 'porkHold':
+    case 'service':
+      // Logging is optional. A known low reading still needs a decision.
+      for (const id of unsettledLow(state,holdDishes(task.id),now)) {
+        result.push(id + ' was below 63°C. Deal with the low temperature before continuing.')
+      }
+      if (task.readinessGate === 'service') explicit('Confirm all dishes are ready and gravies are steaming.')
       break
-    }
     case 'packet':
       explicit('Confirm puddings were removed and both gravies are steaming.')
       if (!timestamped(record.packetOut)) result.push('Log the actual packet endpoint when the puddings come out.')
-      break
-    case 'service':
-      hot(Object.keys(holdItems))
-      explicit('Confirm all dishes are ready and gravies are steaming.')
       break
   }
   return result

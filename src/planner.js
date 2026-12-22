@@ -71,7 +71,7 @@ function dependencyOrder(tasks, records, preferred) {
   return { order, cyclic:[] }
 }
 
-function place(tasks, records, settings, midnight, preferred, now) {
+function place(tasks, records, settings, midnight, preferred, now, missed) {
   const result = {}
   const cook = []
   const issues = []
@@ -93,6 +93,10 @@ function place(tasks, records, settings, midnight, preferred, now) {
   for (const task of order) {
     const record = records[task.id]
     if (result[task.id]) continue
+    if (missed.has(task.id)) {
+      result[task.id] = { ...missed.get(task.id), status:'missed' }
+      continue
+    }
     let start = Math.max(task.earliestStart, preferred[task.id])
     let duration = settings.overrides[task.id]?.duration ?? task.activeDurationMin
     if (!Number.isFinite(duration) || duration < task.activeDurationMin || duration > 240) {
@@ -155,9 +159,19 @@ export function plan(state = { settings:defaultSettings, tasks:{}, holds:{} }, n
     return [task.id, Number.isFinite(manualTime) ? (manualTime - midnight) / 60000
       : task.plannedStart + offset - (task.preferredAdvance ?? 0)]
   }))
+  // Use the adjusted schedule, including snoozes. Never invent a completion
+  // or move an expired reminder into the next free cooking slot.
+  const duePlan = now == null ? null : plan(state).byId
+  const missed = new Map()
   const workingMinute = now == null ? null : Math.floor((now - midnight) / 60000)
   if (workingMinute != null) {
     for (const task of tasks) {
+      const due = duePlan[task.id]
+      if (due.status === 'pending' && ['probeBoth','probePork','earlyHold'].includes(task.readinessGate)
+          && workingMinute >= due.end) {
+        missed.set(task.id,due)
+        continue
+      }
       if (state.tasks[task.id]?.actualStart == null && !state.tasks[task.id]?.skipped
           && workingMinute > preferred[task.id] + Math.max(1,task.activeDurationMin)) {
         preferred[task.id] = workingMinute
@@ -175,7 +189,7 @@ export function plan(state = { settings:defaultSettings, tasks:{}, holds:{} }, n
   if (state.tasks.D37?.packetLoaded != null && !state.tasks.D39?.actualStart) {
     preferred.D39 = (state.tasks.D37.packetLoaded - midnight)/60000 + settings.yorkMin
   }
-  const makePlan = () => place(tasks,state.tasks,settings,midnight,preferred,now)
+  const makePlan = () => place(tasks,state.tasks,settings,midnight,preferred,now,missed)
   let { result,cook,issues } = makePlan()
   // Keep the final sequence together when either meat delays the oven handoff.
   // The two joints retain their own release times and cannot be removed by a timer.
@@ -251,7 +265,7 @@ export function plan(state = { settings:defaultSettings, tasks:{}, holds:{} }, n
   const unconfirmed = recordMissing(settings)
   const forecastMinute = result.D40?.end ?? targetMinute
   const warnings = []
-  const unready = tasks.filter(task => task.readinessGate && state.tasks[task.id]?.actualFinish == null)
+  const unready = tasks.filter(task => task.readinessGate && !missed.has(task.id) && state.tasks[task.id]?.actualFinish == null)
     .map(task => task.id)
   if (forecastMinute > targetMinute) {
     const later = Math.ceil(forecastMinute - targetMinute)
@@ -301,10 +315,9 @@ export function plan(state = { settings:defaultSettings, tasks:{}, holds:{} }, n
     }
   }
   // Keep true missed actions overdue while honouring edits, snoozes and dependency delays.
-  const duePlan = now == null ? result : plan(state).byId
   for (const task of Object.values(result)) task.dueMinute = task.id === 'D39' && state.tasks.D37?.packetLoaded != null
     ? (state.tasks.D37.packetLoaded - midnight)/60000 + settings.yorkMin
-    : duePlan[task.id].start
+    : (duePlan ?? result)[task.id].start
   return {
     byId:result, tasks:Object.values(result).sort((a,b) => a.start - b.start || a.id.localeCompare(b.id)),
     cook, reservations:calendar, issues:[...new Set(issues)], warnings, unconfirmed, unready,

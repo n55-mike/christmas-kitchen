@@ -117,7 +117,7 @@ export function taskGroups(state,plan,now) {
     const record = state.tasks[task.id]
     const blockers = startBlockers(task,state,plan,now)
     let kind = 'upcoming'
-    if (task.status === 'done' || task.status === 'skipped') kind = 'completed'
+    if (['done','skipped','missed'].includes(task.status)) kind = 'completed'
     else if (task.status === 'active') kind = 'cooking'
     else {
       const at = plan.midnight + task.dueMinute * 60000
@@ -250,7 +250,7 @@ export function todayView(state,plan,now,day,liveGroups,previewAt = null) {
         <p class="prep-tip">${activeTime(plan.tasks,state.settings.overrides)} hands-on across the day</p>
         ${upcoming.map(task => taskCard(task,plan,'Upcoming',{preview:true})).join('')}</details>` : ''}
       ${groups.completed.length ? `<details id="task-history" class="paper folded"><summary><span>Completed and skipped</span><small>${groups.completed.length}</small></summary>
-        ${groups.completed.map(task => taskCard(task,plan,task.status === 'skipped' || task.reason ? 'Skipped' : 'Completed')).join('')}</details>` : ''}
+        ${groups.completed.map(task => taskCard(task,plan,task.status === 'missed' ? 'Missed' : task.status === 'skipped' || task.reason ? 'Skipped' : 'Completed')).join('')}</details>` : ''}
     </section>
     <aside class="kitchen-side" aria-label="Kitchen tools">
       ${upcoming.length ? `<section class="paper next-list"><h2>Coming up</h2>
@@ -455,7 +455,7 @@ export function taskDialog(task,state,plan,now) {
         button('milestone',record.rollingBoil ? 'Boil logged ' + timeOf(record.rollingBoil) : 'Log actual rolling boil','data-key="rollingBoil" ' + ID(task.id)) +
         button('milestone',record.chestnuts ? 'Chestnuts logged ' + timeOf(record.chestnuts) : 'Log chestnuts in pan','data-key="chestnuts" ' + ID(task.id)) + '</div>' : ''}
       ${['D20','D23','D25'].includes(task.id) && !state.tasks.D25?.actualFinish ? '<p>' + button('crisp','Optional crackling finish') + '</p>' : ''}
-      ${['DHOLD','D36','D38','D40'].includes(task.id) ? '<p>' + button('holds','Record temperatures','data-return="' + task.id + '"')
+      ${['DHOLD','D36','D38','D40'].includes(task.id) ? '<p>' + button('holds','Record temperatures (optional)','data-return="' + task.id + '"')
         + (unsettledLow(state,holdDishes(task.id),now).length ? ' ' + button('low-hold','Deal with a low temperature','data-return="' + task.id + '"') : '') + '</p>' : ''}
       <div class="task-actions"><button class="button primary" name="intent" value="${active ? 'finish' : 'start'}">${active ? 'Mark done' : task.id === 'D14' ? 'Confirm boil and start timer' : 'Start task'}</button>
       ${probeKeys.length ? '<button class="button" name="intent" value="save">Save readings</button>' : ''}</div>
