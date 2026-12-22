@@ -1,0 +1,24 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 580 340" fill="none">
+  <defs>
+    <pattern id="dots" width="44" height="44" patternUnits="userSpaceOnUse">
+      <circle cx="17" cy="11" r="1.25" fill="#d9c994" opacity=".35"/>
+      <circle cx="38" cy="35" r=".8" fill="#f9ecca" opacity=".4"/>
+    </pattern>
+    <g id="bough" stroke="#b8c3a0" stroke-width="1.05" stroke-linecap="round">
+      <path d="M0 0Q44 66 110 84M22 29Q18 5 23-4M24 31Q15 18 7 15M32 42Q26 13 37 5M36 46Q20 42 10 44M44 51Q39 26 52 15M48 56Q37 54 21 59M53 58Q51 33 64 27M60 64Q36 66 29 72M64 66Q63 48 75 38M71 70Q52 75 45 82M76 73Q77 56 88 49M83 76Q71 82 64 93M89 78Q90 67 103 61M93 80Q90 86 87 97M100 84Q103 77 113 76"/>
+    </g>
+  </defs>
+  <path fill="url(#dots)" d="M95 0H580V340H0z"/>
+  <g opacity=".64">
+    <use href="#bough" transform="translate(580 63) rotate(77) scale(1.42)"/>
+    <use href="#bough" transform="translate(579 83) rotate(116) scale(1.19)"/>
+    <use href="#bough" transform="translate(567 2) rotate(38) scale(1.4)"/>
+    <use href="#bough" transform="translate(580 299) rotate(169) scale(1.67)"/>
+    <use href="#bough" transform="translate(525 340) rotate(195) scale(1.28)"/>
+    <use href="#bough" transform="translate(434 342) rotate(182) scale(1.07)"/>
+    <use href="#bough" transform="translate(343 340) rotate(212) scale(.83)"/>
+  </g>
+  <g stroke="#dcc691" opacity=".7" stroke-linecap="round">
+    <path d="M462 27v22m-11-11h22m-18-7l14 14m0-14l-14 14M373 72v14m-7-7h14m-11-4l8 8m0-8l-8 8M279 259v18m-9-9h18m-14-5l10 10m0-10l-10 10M150 157v14m-7-7h14"/>
+  </g>
+</svg>
