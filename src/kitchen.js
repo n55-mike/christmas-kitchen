@@ -6,6 +6,25 @@ export const coreReady = readings => Array.isArray(readings) && readings.length 
   && readings.every(reading => safetyPairs.some(([temp,seconds]) => reading.temp >= temp && reading.seconds >= seconds))
 const elapsed = (now,start,minutes) => Number.isFinite(start) && now >= start + minutes * 60000
 const recent = (now,time,minutes) => Number.isFinite(time) && time <= now && elapsed(time,now - minutes * 60000,0)
+
+// Hot food may drop below 63°C once, for up to two hours, before it is served.
+// Count from the moment the dish left the heat, which is always the earlier time.
+const HOLD_LIMIT = 120 * 60000
+export const holdDishes = from => ({ DHOLD:['BEEF','CABBAGE','PUREE'],D36:['BEEF'],D38:['PORK'] })[from] ?? Object.keys(holdItems)
+export const serveBy = (state,id) => {
+  const source = state.tasks[holdItems[id].from]?.actualFinish
+  return source == null ? null : source + HOLD_LIMIT
+}
+// A low reading that the cook has dealt with: left out of dinner, or served within the limit.
+export function lowHoldSettled(state,id,now) {
+  const check = state.holds[id]?.at(-1)
+  if (!check || check.temp >= 63) return false
+  if (check.action === 'out') return true
+  const limit = serveBy(state,id)
+  return check.action === 'serve' && limit != null && check.time >= limit - HOLD_LIMIT && now <= limit
+}
+export const unsettledLow = (state,ids,now) =>
+  ids.filter(id => state.holds[id]?.at(-1)?.temp < 63 && !lowHoldSettled(state,id,now))
 const gatedResource = {
   D01:'pork',D03:'pork',D05:'beef',D07:'beef',DREHEAT:'vegetables',
   D22:'vegetables',D24R:'vegetables',D26:'sides',D27:'gravy',D31:'sprouts',D32:'york',D37:'york'
@@ -92,6 +111,7 @@ export function finishBlockers(task,state,now) {
   }
   const hot = (ids,freshness = 10) => {
     for (const id of ids) {
+      if (lowHoldSettled(state,id,now)) continue
       const check = state.holds[id]?.at(-1)
       const source = state.tasks[holdItems[id].from]?.actualFinish
       if (!check || !recent(now,check.time,freshness) || check.temp < 63 || (source != null && check.time < source)) {

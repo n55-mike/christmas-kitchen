@@ -117,7 +117,7 @@ export function parseBackup(input) {
     || !flags(state.checked) || !flags(state.alerts)
     || !entries(state.holds,(key,value) => key in holdItems && Array.isArray(value) && value.length <= 500
       && value.every(item => plain(item) && timestamp(item.time) && finite(item.temp,-20,150)
-        && (item.notes == null || safeText(item.notes))))
+        && (item.notes == null || safeText(item.notes)) && (item.action == null || ['serve','out'].includes(item.action))))
     || !entries(state.timers,(key,value) => /^[\w.:-]{1,90}$/.test(key) && plain(value)
       && safeText(value.name,120) && ['running','paused','expired','cancelled'].includes(value.status)
       && timestamp(value.expiry) && finite(value.remaining,0,86400000))

@@ -2,11 +2,11 @@ import { DAYS, defaultSettings, holdItems, preflight, prepTasks, minute } from '
 import { copy, freshState, loadState, writeState, makeBackup, parseBackup, importState } from './state.js'
 import { plan, validateSettings } from './planner.js'
 import { countdown, durationText, londonInstant, londonParts, simulatedNow, validTime } from './clock.js'
-import { coreReady, finishBlockers, startBlockers, prepBlockers, prepById, tickTimers, timerAction, alertsDue, scheduleReminder } from './kitchen.js'
+import { coreReady, finishBlockers, startBlockers, prepBlockers, prepById, tickTimers, timerAction, alertsDue, scheduleReminder, holdDishes, unsettledLow } from './kitchen.js'
 import { unlockAlerts, playAlert, testAlert, keepAwake } from './alerts.js'
 import {
   escape, button, todayView, taskGroups, taskAction, recipesView, recipeResults, shoppingView, settingsView,
-  taskDialog, holdDialog, timersDialog, printView, prepRemaining, timeOf, slotTime
+  taskDialog, holdDialog, lowHoldDialog, timersDialog, printView, prepRemaining, timeOf, slotTime
 } from './view.js'
 
 const $ = selector => document.querySelector(selector)
@@ -488,6 +488,7 @@ function showSimClock() {
     <div class="task-actions">${button('sim-delay','Simulate a delay')}${button('sim-ready','Confirm demo preflight')}${button('settings','Simulate resource loss')}</div>
     <p>Cooking, alerts, shopping and backups here use the separate rehearsal state.</p>`,'sim')
 }
+function showLowHold(from) { showDialog('Below 63°C',lowHoldDialog(state,from,getNow())) }
 function showCrisp() {
   const crisp = state.tasks.D20?.crisp
   showDialog('Optional pork crackling finish',`<p>Use only after passing core checks. Set oven A to 220°C and record actual heat before timing. Watch closely.</p>
@@ -579,6 +580,7 @@ document.addEventListener('click',async event => {
     case 'dismiss-task': dismissTask(id); break
     case 'timers': openTimers(); break
     case 'holds': showDialog('Hot-hold temperatures',holdDialog(state,control.dataset.return),'holds'); break
+    case 'low-hold': showLowHold(control.dataset.return); break
     case 'new-timer': showDialog('New timer',`<form id="timer-form"><label>Timer name<input name="name" value="${escape(name ?? '')}" maxlength="120" required></label>
       <label>Minutes<input name="minutes" type="number" min="0.1" max="1440" step="0.1" value="5" required></label><button class="button primary">Start timer</button></form>`); break
     case 'timer-pause': case 'timer-resume': case 'timer-cancel':
@@ -699,9 +701,20 @@ document.addEventListener('submit',async event => {
       if (!count) return notice('Enter at least one measured temperature.')
       const from = form.dataset.return
       stateChanged()
+      if (unsettledLow(state,holdDishes(from),now).length) { showLowHold(from); break }
       if (from && schedule.byId[from]) openTask(from)
       else closeDialog()
       notice('Holding temperatures saved.'); break
+    }
+    case 'low-hold-form': {
+      const from = form.dataset.return
+      const dishes = unsettledLow(state,holdDishes(from),getNow())
+      if (dishes.some(id => !get(id))) return notice('Choose what to do with each dish.')
+      for (const id of dishes) if (['serve','out'].includes(get(id))) state.holds[id].at(-1).action = get(id)
+      stateChanged()
+      if (from && schedule.byId[from]) openTask(from)
+      else closeDialog()
+      notice(dishes.some(id => get(id) === 'again') ? 'Heat it up, then record the new temperature.' : 'Saved. You can carry on.'); break
     }
     case 'crisp-form': {
       const readings = state.tasks.D25?.readiness?.PORK

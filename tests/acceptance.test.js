@@ -6,7 +6,7 @@ import { cookingTasks, prepTasks, DAYS, minute, preflight } from '../data/schedu
 import { recipes, cookingRecipes, shoppingItems, ingredientAmount } from '../data/recipes.js'
 import { validateIntervals, plan, validatePrep, prepPlan } from '../src/planner.js'
 import { countdown, londonInstant, londonParts, simulatedNow } from '../src/clock.js'
-import { coreReady, startBlockers, finishBlockers, prepBlockers, tickTimers, timerAction, alertsDue, scheduleReminder } from '../src/kitchen.js'
+import { coreReady, startBlockers, finishBlockers, prepBlockers, tickTimers, timerAction, alertsDue, scheduleReminder, unsettledLow } from '../src/kitchen.js'
 import { freshState, writeState, loadState, parseBackup, makeBackup, importState, copy, keys } from '../src/state.js'
 import { taskGroups, taskAction, prepRemaining, todayView, printView, recipesView, shoppingView } from '../src/view.js'
 
@@ -610,4 +610,36 @@ test('Read-only preview, late potato check, midnight rollover and actual complet
   const done = todayView(state,p,state.eveStartedAt,DAYS[1])
   assert.match(done,/Prep complete/)
   assert.doesNotMatch(done,/data-prep-finish|Undo start|Start Now/)
+})
+
+test('A low hot-hold reading can be dealt with, so carving and the Yorkshires are never stuck', () => {
+  const state = configured()
+  state.tasks.D21 = completed('16:45','16:50',{readiness:{BEEF:safe()}})
+  state.tasks.D30 = completed('17:15','17:20')
+  state.tasks.D34 = completed('17:35','17:39')
+  state.tasks.DHOLD = { actualStart:at('17:28') }
+  for (const id of ['CABBAGE','PUREE']) state.holds[id] = [{time:at('17:29'),temp:70}]
+  state.holds.BEEF = [{time:at('17:29'),temp:61}]
+  const finish = (id,time) => finishBlockers(plan(state).byId[id],state,at(time))
+  assert.ok(finish('DHOLD','17:30').some(text => text.includes('BEEF')))
+  assert.deepEqual(unsettledLow(state,['BEEF','CABBAGE'],at('17:30')),['BEEF'])
+  state.holds.BEEF[0].action = 'serve'
+  assert.deepEqual(finish('DHOLD','17:30'),[])
+  state.tasks.DHOLD.actualFinish = at('17:30')
+  const p = plan(state)
+  assert.ok(!p.issues.some(text => text.includes('63°C')))
+  assert.ok(p.warnings.some(text => text.includes('Serve it by 18:50')))
+  assert.deepEqual(startBlockers(p.byId.D36,state,p,at('17:39')),[])
+  assert.deepEqual(finish('D36','17:44'),[])
+  assert.deepEqual(finish('D36','18:50'),[])
+  assert.ok(finish('D36','18:51').length,'two hours after leaving the heat it is no longer accepted')
+  state.settings.serve = '19:00'
+  assert.ok(plan(state).issues.some(text => text.includes('BEEF hot holding below 63°C')))
+  state.settings.serve = '18:00'
+  state.holds.BEEF[0].action = 'out'
+  assert.deepEqual(finish('D36','19:30'),[])
+  assert.deepEqual(parseBackup(makeBackup(state)).state.holds,state.holds)
+  state.holds.BEEF.push({time:at('17:35'),temp:58})
+  assert.deepEqual(unsettledLow(state,['BEEF'],at('17:36')),['BEEF'],'a new low reading needs a new decision')
+  assert.throws(() => parseBackup({...state,holds:{BEEF:[{time:1,temp:60,action:'ignore'}]}}),/Invalid/)
 })

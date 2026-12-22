@@ -91,10 +91,10 @@ details p,details li { font-size:.9rem }
 .check-list label { display:grid; grid-template-columns:23px minmax(0,1fr) auto; align-items:center; gap:9px; min-height:44px; margin:0; font-weight:500; padding:4px 0; cursor:pointer }
 .check-list b { font-size:.79rem; color:var(--muted); max-width:135px; text-align:right }
 .check-list label:has(input:checked) > span { text-decoration:line-through; color:var(--muted) }
-input[type=checkbox] { appearance:auto; width:20px; height:20px; accent-color:var(--green); margin:0; flex:none; cursor:pointer }
+input:is([type=checkbox],[type=radio]) { appearance:auto; width:20px; height:20px; accent-color:var(--green); margin:0; flex:none; cursor:pointer }
 .allergens { margin:12px 0; padding:12px 14px; border-left:3px solid var(--red); background:#f2e9da }
 label { display:block; margin:7px 0; color:var(--ink); font-size:.88rem; font-weight:650 }
-label :is(input:not([type=checkbox]),textarea,select) { display:block; width:100%; margin-top:4px; min-height:44px; padding:7px 9px; border:1px solid #a9a79c; border-radius:7px; background:#fffdf8; color:var(--ink); font-size:1rem }
+label :is(input:not([type=checkbox],[type=radio]),textarea,select) { display:block; width:100%; margin-top:4px; min-height:44px; padding:7px 9px; border:1px solid #a9a79c; border-radius:7px; background:#fffdf8; color:var(--ink); font-size:1rem }
 textarea { resize:vertical }
 input[type=range] { accent-color:var(--green) }
 .search-label { max-width:480px; margin-top:16px }

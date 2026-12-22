@@ -1,6 +1,7 @@
 import { DAYS, cookingTasks, prepTasks, prepReservations, bookings, defaultSettings, holdItems, preflight, minute } from '../data/schedule.js'
 import { potatoGrams, recipes } from '../data/recipes.js'
 import { londonInstant, londonParts, validDate, validTime } from './clock.js'
+import { lowHoldSettled, serveBy } from './kitchen.js'
 
 const dishName = id => recipes.find(recipe => recipe.id === id)?.title ?? id
 const limit = 2880
@@ -278,7 +279,12 @@ export function plan(state = { settings:defaultSettings, tasks:{}, holds:{} }, n
     const elapsedHold = actualStart != null && actualEnd != null ? (actualEnd - actualStart) / 60000 - choice.rest : 0
     const max = settings.quality[id] ?? choice.quality
     if (Math.max(holdMinutes,elapsedHold) > max) warnings.push(dishName(id) + ' may wait longer than your ' + max + '-minute limit.')
-    if (actualHold && actualHold.temp < 63) issues.push(id + ' hot holding below 63°C. Assess safe corrective action before serving.')
+    if (actualHold?.temp < 63) {
+      const settled = lowHoldSettled(state,id,Math.max(now ?? 0,state.tasks.D40?.actualFinish ?? midnight + forecastMinute * 60000))
+      if (settled) warnings.push(actualHold.action === 'out' ? dishName(id) + ' is being left out of dinner.'
+        : dishName(id) + ' dropped below 63°C. Serve it by ' + londonParts(serveBy(state,id)).time + '.')
+      else issues.push(id + ' hot holding below 63°C. Assess safe corrective action before serving.')
+    }
     if (holdMinutes && !settings.confirmations.holding) {
       warnings.push(dishName(id) + ' needs to stay hot for about ' + Math.ceil(holdMinutes) + ' min after cooking or resting.')
     }

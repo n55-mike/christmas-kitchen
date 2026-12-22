@@ -33,14 +33,14 @@ export const recipes = [
   },
   {
     id: 'BEEF', title: 'Boned and rolled rib of beef', category: 'Roasts', yield: '2 kg ordered joint', active: '35 min plus checks', passive: '2 h 15 min–3 h estimated, plus 25–35 min rest',
-    equipment: 'Oven B, roasting tin, clean probe, carving board, loose foil',
+    equipment: 'Oven B, roasting tin, clean probe, carving board, loose foil, cool box',
     ingredients: [ingredient('beef', 'Boned and rolled rib of beef', 2000, 'g', 'Meat order', { ordered: true }), oil, seasoning],
     advance: 'Keep the joint wrapped on the bottom shelf of the fridge at 5°C or below. Ask the butcher about the use-by date and cooking instructions when you collect it.',
     steps: [
       ['D06', 'Pat the beef dry. Leave the string on and rub the joint with oil, salt and pepper.'],
       ['D07', 'Roast at 200°C fan for 20 minutes, then turn down to 160°C. The time in the schedule is a guide.'],
       ['D13', 'Follow the probe reminders and check every 15 minutes as needed. This is a rolled joint, so cook it through. Probe several thick spots and check for 70°C for 2 minutes or an equivalent time and temperature. Log any safe changes from the butcher and recheck the plan.'],
-      ['D21', 'Cover loosely with foil and rest for 25–35 minutes. Save the juices from the tin. If the beef finishes early, check that it stays safely hot.'],
+      ['D21', 'Save the juices from the tin. Put the beef on a warm dish in a cool box you’ve warmed with boiling water and dried. Cover loosely with foil and shut the lid. Rest for at least 25 minutes and keep it there until you carve. If it finishes early, check that it stays safely hot.'],
       ['D36', 'Snip off the string, carve across the grain and save the resting juices for the gravy.']
     ]
   },

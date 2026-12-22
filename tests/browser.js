@@ -83,7 +83,7 @@ try {
   await page.getByRole('button',{name:'Set test clock'}).click()
   await task('D02').getByRole('button',{name:'Dismiss…'}).click()
   await page.getByRole('button',{name:'Snooze 5 min'}).click()
-  await page.getByText('Snoozed for five minutes.').waitFor()
+  await page.locator('#toast').getByText('Snoozed for five minutes.').waitFor()
   await page.getByRole('button',{name:'Change clock'}).click()
   await page.getByLabel('Jump to time').fill('12:30')
   await page.getByRole('button',{name:'Set test clock'}).click()

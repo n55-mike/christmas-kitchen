@@ -2,7 +2,7 @@ import { recipes, cookingRecipes, ingredientAmount, shoppingItems } from '../dat
 import { DAYS, defaultSettings, holdItems, preflight, resourceLabels, prepTasks } from '../data/schedule.js'
 import { countdown, durationText, formatMinute, londonParts } from './clock.js'
 import { prepPlan } from './planner.js'
-import { finishBlockers, startBlockers } from './kitchen.js'
+import { finishBlockers, startBlockers, holdDishes, serveBy, unsettledLow } from './kitchen.js'
 
 export const escape = value => String(value ?? '').replace(/[&<>"']/g, char => ({
   '&':'&amp;', '<':'&lt;', '>':'&gt;', '"':'&quot;', "'":'&#39;'
@@ -455,7 +455,8 @@ export function taskDialog(task,state,plan,now) {
         button('milestone',record.rollingBoil ? 'Boil logged ' + timeOf(record.rollingBoil) : 'Log actual rolling boil','data-key="rollingBoil" ' + ID(task.id)) +
         button('milestone',record.chestnuts ? 'Chestnuts logged ' + timeOf(record.chestnuts) : 'Log chestnuts in pan','data-key="chestnuts" ' + ID(task.id)) + '</div>' : ''}
       ${['D20','D23','D25'].includes(task.id) && !state.tasks.D25?.actualFinish ? '<p>' + button('crisp','Optional crackling finish') + '</p>' : ''}
-      ${['DHOLD','D36','D38','D40'].includes(task.id) ? '<p>' + button('holds','Record temperatures','data-return="' + task.id + '"') + '</p>' : ''}
+      ${['DHOLD','D36','D38','D40'].includes(task.id) ? '<p>' + button('holds','Record temperatures','data-return="' + task.id + '"')
+        + (unsettledLow(state,holdDishes(task.id),now).length ? ' ' + button('low-hold','Deal with a low temperature','data-return="' + task.id + '"') : '') + '</p>' : ''}
       <div class="task-actions"><button class="button primary" name="intent" value="${active ? 'finish' : 'start'}">${active ? 'Mark done' : task.id === 'D14' ? 'Confirm boil and start timer' : 'Start task'}</button>
       ${probeKeys.length ? '<button class="button" name="intent" value="save">Save readings</button>' : ''}</div>
       <details class="task-notes"${record.notes ? ' open' : ''}><summary>Notes</summary>
@@ -471,7 +472,7 @@ export function taskDialog(task,state,plan,now) {
 }
 
 export function holdDialog(state,from) {
-  const relevant = {DHOLD:['BEEF','CABBAGE','PUREE'],D36:['BEEF'],D38:['PORK']}[from] ?? Object.keys(holdItems)
+  const relevant = holdDishes(from)
   return `<p>Use a clean probe. Hold hot food at 63°C or above. If below, assess how long it has been out of safe holding. Chill promptly where safe or reheat once until steaming throughout if appropriate. Discard if safety is uncertain.</p>
     <form id="hold-form" data-return="${v(from)}">${relevant.map(id => {
       const prior = state.holds[id]?.at(-1)
@@ -479,6 +480,20 @@ export function holdDialog(state,from) {
         + '<small>' + (prior ? 'Last ' + v(prior.temp) + '°C at ' + timeOf(prior.time) : 'No reading yet') + '</small></div>'
     }).join('')}<label>Notes or corrective action<textarea name="notes" rows="2" maxlength="4000"></textarea></label>
     <button class="button primary">Save temperatures</button></form>`
+}
+
+export function lowHoldDialog(state,from,now) {
+  const dishes = unsettledLow(state,holdDishes(from),now)
+  return `<p>Hot food can fall below 63°C once, for up to two hours, before you serve it. After that, or if you’re unsure how long it’s been, don’t serve it.</p>
+    <form id="low-hold-form" data-return="${v(from)}">${dishes.map(id => {
+      const limit = serveBy(state,id)
+      const canServe = limit != null && now <= limit
+      return `<fieldset><legend>${v(dishName(id))} · ${v(state.holds[id].at(-1).temp)}°C</legend>
+        ${canServe ? `<label class="check-field"><input type="radio" name="${id}" value="serve"> <span>Serve it by ${timeOf(limit)}</span></label>`
+          : '<p>It’s been too long to serve this as it is.</p>'}
+        <label class="check-field"><input type="radio" name="${id}" value="again"> <span>Heat it up, then check it again</span></label>
+        <label class="check-field"><input type="radio" name="${id}" value="out"> <span>Leave it out of dinner</span></label></fieldset>`
+    }).join('')}<button class="button primary">Save and carry on</button></form>`
 }
 
 export function timersDialog(state,now) {
