@@ -39,6 +39,7 @@ function settingsOK(settings) {
     && integer(settings.porkMinutes,190,600) && integer(settings.beefMinutes,130,480)
     && integer(settings.yorkMin,1,90) && integer(settings.yorkMax,settings.yorkMin,90)
     && integer(settings.yorkTemp,80,250) && integer(settings.yorkTransition,5,90)
+    && integer(settings.pigMinutes,10,90) && integer(settings.pigTemp,80,250) && integer(settings.pigPreheat,5,90)
     && finite(settings.volume,0,1)
     && finite(settings.potatoKitKg ?? defaultSettings.potatoKitKg,0.25,50)
     && Object.keys(defaultSettings.available).every(key => boolean(settings.available?.[key]))
@@ -108,6 +109,12 @@ export function parseBackup(input) {
     migrate(state.settings)
     for (const item of state.history ?? []) migrate(item.before)
     state.schema = VERSION
+  }
+  // v1.5.3 adds a separate outdoor-oven allocation without resetting saved progress.
+  for (const settings of [state.settings,...(Array.isArray(state.history) ? state.history.map(item => item?.before) : [])]) {
+    if (!plain(settings)) continue
+    if (plain(settings.available) && !Object.hasOwn(settings.available,'OUT')) settings.available.OUT = true
+    for (const key of ['pigMinutes','pigTemp','pigPreheat']) if (!Object.hasOwn(settings,key)) settings[key] = defaultSettings[key]
   }
   state.eveStartedAt ??= null
   if (!settingsOK(state.settings)

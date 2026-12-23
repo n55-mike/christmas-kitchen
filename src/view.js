@@ -187,6 +187,7 @@ function ovenGuide(state,plan) {
   return `<section class="paper oven-guide" aria-label="Oven plan"><h2>Oven plan</h2>
     ${row('A','Pork','D25','Yorkshires · ' + state.settings.yorkTemp + '°C','D37')}
     ${row('B','Beef','D21','Both trays · 190°C','D24R')}
+    <div class="oven-route"><b>Out</b><span>Pigs in blankets · ${v(state.settings.pigTemp)}°C</span><small>${!state.settings.available.OUT ? 'Unavailable' : state.tasks.DPIGOUT?.actualFinish ? 'Finished' : state.tasks.DPIGLOAD?.actualFinish ? 'In the oven' : 'Load · ' + slotTime(plan,slot('DPIGLOAD').start)}</small></div>
     <p>Probe each joint before switching. Roast the potatoes on Christmas Eve, then reheat them alongside the carrots and parsnips.</p></section>`
 }
 
@@ -373,7 +374,7 @@ export function settingsView(state,plan,namespace,wakeStatus,voices) {
         ${field('Beef load-to-removal estimate (min)','beefMinutes',s.beefMinutes,'number','min="130" max="480" required')}
       </div><label>Supplier cooking, high/low profile and use-by notes<textarea name="supplier" rows="3" maxlength="4000">${v(s.supplier)}</textarea></label>
       <p>For rolled beef and pork, verify several thick points at 70°C for 2 minutes or a supported equivalent. Changing a prediction does not change the temperature requirement.</p></div></details>
-      ${group('appliance-setup','Ovens and hob','Two ovens · four rings')}<div class="fields">
+      ${group('appliance-setup','Ovens and hob','Two indoor ovens · outdoor oven · four rings')}<div class="fields">
       ${Object.entries(resourceLabels).map(([id,label]) => '<div>' + check(label + ' available','available-' + id,s.available[id]) +
         (s.capacities[id] != null && id !== 'HOLD' ? field('Verified food load (kg)','capacity-' + id,s.capacities[id],'number','step="0.01" min="0" max="50" required') : '') + '</div>').join('')}</div>
       ${field('Potatoes one pan and tray can hold (kg)','potatoKitKg',s.potatoKitKg ?? defaultSettings.potatoKitKg,'number','step="0.01" min="0.25" max="50" required')}
@@ -383,6 +384,11 @@ export function settingsView(state,plan,namespace,wakeStatus,voices) {
       ${field('Packet time (min)','yorkMin',s.yorkMin,'number','min="1" max="90" required')}
       ${field('Oven A heating time (min)','yorkTransition',s.yorkTransition,'number','min="5" max="90" required')}</div>
       </div></details>
+      ${group('pigs-setup','Pigs in blankets',s.pigTemp + '°C · ' + s.pigMinutes + ' min')}<div class="fields">
+      ${field('Packet temperature (°C)','pigTemp',s.pigTemp,'number','min="80" max="250" required')}
+      ${field('Packet cooking time (min)','pigMinutes',s.pigMinutes,'number','min="10" max="90" required')}
+      ${field('Outdoor oven heating time (min)','pigPreheat',s.pigPreheat,'number','min="5" max="90" required')}</div>
+      <p>Default is 180°C fan (200°C conventional). Use the actual setting and time from your packet. Cook the sausages thoroughly.</p></div></details>
       ${group('hold-setup','How long to hold each dish','Quality limits')}<p>Editable quality preferences, separate from the 63°C safety threshold.</p><div class="fields">
       ${Object.entries(holdItems).map(([id,item]) => field(dishName(id) + ' (min)','quality-' + id,s.quality[id] ?? item.quality,'number','min="0" max="240" required')).join('')}</div></div></details>
       <div class="settings-save"><button type="submit" class="button primary">Save and check the plan</button></div>
@@ -420,6 +426,7 @@ export function taskDialog(task,state,plan,now) {
   const confirmations = {
     heat:'I verified the oven reached the required temperature', boil:'The water has reached a rolling boil',
     pork:'The crackling is ready', steamingSides:'Both sides are steaming throughout',
+    pigsReady:'The sausages are cooked through and hot in the centre',
     crisp:'The potatoes are crisp and steaming hot all the way through',
     roots:'The roots are tender and glazing is finished', sproutStart:'Both gravies are steaming, the water boiled and the pancetta is cooked',
     sproutFinish:'Sprouts are hot and have been tossed for at least three minutes',

@@ -101,6 +101,7 @@ function recordSettings(label,update) {
   const startedFieldGroups = [
     ['D01',['porkHigh','porkLow','porkHighMin']],['D05',['beefHigh','beefLow','beefHighMin']],
     ['D32',['yorkTemp','yorkTransition']],['D37',['yorkMin','yorkMax']],
+    ['DPIGPRE',['pigTemp','pigPreheat']],['DPIGLOAD',['pigMinutes']],
     ['D22',['guests','potatoKitKg']]
   ]
   for (const [task,fields] of startedFieldGroups) {
@@ -294,6 +295,9 @@ function timerForTask(task,stamp,event) {
     D24R:[Array.isArray(task.passiveDurationMin) ? 35 : task.passiveDurationMin,'Check roast roots','finish'],
     D25:[20,'Pork minimum rest','finish'],D30H:[10,'Roots honey glaze','finish'],
     D32:[state.settings.yorkTransition,'Yorkshire oven transition','start'],
+    DPIGPRE:[state.settings.pigPreheat,'Outdoor oven preheat','start'],
+    DPIGLOAD:[state.settings.pigMinutes,'Check the pigs in blankets','finish'],
+
     D34:[3,'Sprout toss','start'],D37:[state.settings.yorkMin,'Take the Yorkshires out','finish']
   }
   const config = timers[task.id]
@@ -388,6 +392,7 @@ function applyTask(task,intent,fromDialog = false) {
       if (state.timers['probe-' + key]) state.timers['probe-' + key].status = 'cancelled'
     }
     timerForTask(task,now,'finish')
+    if (id === 'DPIGLOAD') addTimer('Turn or check the pigs in blankets',Math.floor(state.settings.pigMinutes / 2),now,'DPIGTURN-check')
     if (['D23','D23P'].includes(id)) {
       const key = id === 'D23' ? 'BEEF' : 'PORK'
       if (!state.tasks[holdItems[key].from]?.actualFinish) addTimer('Probe the ' + (key === 'BEEF' ? 'beef' : 'pork') + ' again if still roasting',15,now,'probe-' + key)
@@ -455,7 +460,7 @@ function processSettings(form) {
   data.set('yorkMax',data.get('yorkMin'))
   const ok = recordSettings('Kitchen settings updated',s => {
     for (const key of ['date','serve','supplier']) s[key] = String(data.get(key))
-    for (const key of ['guests','porkMinutes','beefMinutes','porkHigh','porkLow','porkHighMin','beefHigh','beefLow','beefHighMin','yorkMin','yorkMax','yorkTemp','yorkTransition','potatoKitKg']) s[key] = Number(data.get(key))
+    for (const key of ['guests','porkMinutes','beefMinutes','porkHigh','porkLow','porkHighMin','beefHigh','beefLow','beefHighMin','yorkMin','yorkMax','yorkTemp','yorkTransition','pigMinutes','pigTemp','pigPreheat','potatoKitKg']) s[key] = Number(data.get(key))
     for (const id of ['PORK','BEEF']) s.weights[id] = Number(data.get(id))
     for (const key of Object.keys(preflight)) s.confirmations[key] = data.has('confirm-' + key)
     for (const id of Object.keys(s.available)) s.available[id] = data.has('available-' + id)

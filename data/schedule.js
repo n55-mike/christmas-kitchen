@@ -13,12 +13,13 @@ export const preflight = {
   trays: 'Both veg trays fit together in oven B with room for air to circulate',
   hob: 'I’ve checked the four hob rings and pan sizes',
   packet: 'I’ve checked the Yorkshire packet time and temperature',
+  pigsPacket: 'I’ve checked the pigs in blankets packet, outdoor oven and tray space',
   fridge: 'The fridge is at 5°C or below',
   holding: 'I’ve checked that my insulated dishes and cool box keep food at 63°C or above',
   portions: 'My pan and tray fit the potatoes and I can chill them overnight'
 }
 export const resourceLabels = {
-  A: 'Oven A', B: 'Oven B', 
+  A: 'Oven A', B: 'Oven B', OUT: 'Outdoor oven', 
   H1: 'Hob 1', H2: 'Hob 2', H3: 'Hob 3', H4: 'Hob 4', HOLD: 'Insulated hot holding'
 }
 export const holdItems = {
@@ -31,7 +32,8 @@ export const holdItems = {
   SPROUT: { from: 'D34', rest: 0, quality: 25 },
   BGRAVY: { from: 'D33', rest: 0, quality: 45 },
   PGRAVY: { from: 'D33', rest: 0, quality: 45 },
-  YORK: { from: 'D39', rest: 0, quality: 10 }
+  YORK: { from: 'D39', rest: 0, quality: 10 },
+  PIGS: { from: 'DPIGOUT', rest: 0, quality: 20 }
 }
 
 const prep = (id, time, duration, title, instructions, recipeId = null, options = {}) =>
@@ -44,7 +46,7 @@ const prep = (id, time, duration, title, instructions, recipeId = null, options 
 export const prepTasks = [
   prep('P2301','09:30',10,'Check fridge and equipment','Verify fridge at 5°C or lower, make room for a covered bowl of potatoes and tomorrow’s cooked dishes, reserve the bottom shelf for meat and check stock and equipment.'),
   prep('P2302','11:00',60,'Errands and food storage','Collect the meat when arranged with your butcher. Ask about cooking and storage instructions, use-by dates and rolled-beef safety. Return promptly and refrigerate.',null,{ fixed:true }),
-  prep('P2303','13:00',20,'Check packet timings and the kitchen kit','Note the Yorkshire pudding packet timings and the butcher’s instructions. Check that the potato pan and tray are big enough, both veg trays fit in oven B together, the beef fits in your cool box on a dish and you can keep the other dishes safely hot.'),
+  prep('P2303','13:00',20,'Check packet timings and the kitchen kit','Note the Yorkshire pudding and pigs in blankets packet timings, check the outdoor oven, and read the butcher’s instructions. Check that the potato pan and tray are big enough, both veg trays fit in oven B together, the beef fits in your cool box on a dish and you can keep the other dishes safely hot.'),
   prep('P2304','14:00',30,'Finish shopping and check equipment','Check serving dishes, probes, spare batteries, and equipment in Shopping.'),
   prep('P2416','14:30',25,'Peel the potatoes and chill in water','Cut into even 5–6 cm pieces. Cover completely with cold, unsalted water, put a lid on and refrigerate at 5°C or below. Cook within 24 hours. If you plan a late start tomorrow, peel them later today.','POT',{ day:DAYS[0] }),
   prep('P2403','14:55',10,'Get the beef gravy ingredients ready','Dice the shallots and chill in a covered tub labelled “beef”. Weigh the flour and set out the unopened wine and stock according to their labels.','BGRAVY',{ day:DAYS[0] }),
@@ -120,22 +122,26 @@ export const cookingTasks = [
   day('D26','16:55',5,'Reheat cabbage and purée','Use hob rings 1 and 2. Cover the cabbage and stir both pans often. Reheat until steaming throughout.','CABBAGE',[],null,[15,20]),
   day('D27','17:10',5,'Reheat both gravies','Skim and deglaze both tins. Add the juices to the gravies and put the pans on hob rings 3 and 4.','BGRAVY',[edge('D21'),edge('D25')],null,15),
   day('D23P','16:40',5,'Check the porchetta','Check the centre and the crackling before taking the beef out. Keep roasting if needed.','PORK',[edge('D04')],'probePork'),
-  day('D29','16:35',5,'Get the serving dishes ready','Fill the cool box with boiling water and shut the lid, ready for the beef. Prewarm the insulated dishes, set out the carving board and put spoons with the sauces.',null),
+  day('D29','16:35',5,'Get the serving dishes ready','Set out the sprout saucepan with water and the pancetta pan. Fill the cool box with boiling water and shut the lid, ready for the beef. Prewarm the insulated dishes, set out the carving board and put spoons with the sauces.',null),
   day('D30','17:15',5,'Check and cover the cabbage and purée','Check both are steaming throughout. Transfer to prewarmed insulated dishes to free up hob rings 1 and 2.','PUREE',[edge('D26',15,'start')],'steamingSides'),
-  day('D31','17:20',4,'Start the sprout water and pancetta','Bring water to a boil on hob 1. Fry pancetta on hob 2 and log when it goes in. Stir both gravies.','SPROUT',[edge('D30')],'pancetta',6),
-  day('D28R','17:24',2,'Turn both trays','Turn the carrots and parsnips, then give the potatoes a shake. Keep oven B at 190°C fan.','ROOT',[edge('D24R',16),edge('DREHEAT',14)]),
+  day('D31','17:20',2,'Start the sprout water and pancetta','Use the pan of water and pancetta pan set out earlier. Start heating the water on hob 1 and the pancetta on hob 2. Log when the pancetta goes in.','SPROUT',[edge('D30')],'pancetta',6),
+  day('D28R','17:22',2,'Turn both trays','Turn the carrots and parsnips, then give the potatoes a shake. Keep oven B at 190°C fan.','ROOT',[edge('D24R',14),edge('DREHEAT',12)]),
+  day('DPIGPRE','16:25',3,'Preheat the outdoor oven','Set the outdoor oven to the packet temperature. Allow time to heat up and check the heat before loading.','PIGS',[],null,30),
+  day('DPIGLOAD','17:24',2,'Put the pigs in blankets in the outdoor oven','Put the chilled pigs in blankets on a separate tray in one layer. Follow the packet. Tap Mark done when the tray is in to start the cooking timer.','PIGS',[edge('DPIGPRE',30,'start')],'heat',25),
   day('D32','17:26',2,'Set oven A for the Yorkshires','Check A is free and use the packet temperature.','YORK',[edge('D25')],null,20),
   day('DHOLD','17:28',2,'Check hot food (optional)','Keep the beef, cabbage and purée hot. If you probe them, aim for 63°C or above and close the cool box straight away. Stir the gravies.','BEEF',[edge('D21',25),edge('D30')],'earlyHold'),
   day('D33','17:30',4,'Check the gravies and blanch the sprouts','Check both gravies are steaming and keep them hot. Log the rolling boil as the sprouts go in. Once the pancetta is golden after at least 6 minutes, add the chestnuts for 2 minutes.','SPROUT',[edge('D31',6),edge('D27',15,'start')],'sproutStart',[4,5]),
   day('D30H','17:34',1,'Glaze the carrots and parsnips','Drizzle with honey for the last 10 minutes.','ROOT',[edge('D24R',26),edge('D28R')],null,10),
-  day('D34','17:35',4,'Drain and finish the sprouts','Drain after 4–5 minutes. Toss with the pancetta, chestnuts and butter for 3–5 minutes, then keep hot.','SPROUT',[edge('D33',5,'start'),edge('D33',1)],'sproutFinish'),
+  day('D34','17:35',3,'Drain and finish the sprouts','Drain after 4–5 minutes. Toss with the pancetta, chestnuts and butter for 3–5 minutes, then keep hot.','SPROUT',[edge('D33',5,'start'),edge('D33',1)],'sproutFinish'),
+  day('DPIGTURN','17:38',1,'Turn the pigs in blankets','Turn the pigs in blankets or check progress, following the packet. Keep roasting until fully cooked.','PIGS',[edge('DPIGLOAD',12)]),
   day('D36','17:39',5,'Carve the beef','Take the beef out of the cool box. Remove string, carve across the grain and transfer to a prewarmed platter. Save the juices.','BEEF',[edge('D21',25),edge('D34')],'beefHold'),
   day('DPOTOUT','17:44',1,'Check the roast potatoes','Break open a large potato. If steaming hot throughout and crisp, take the tray out. Otherwise give it longer.','POT',[edge('DREHEAT',30),edge('D28R')],'crisp'),
   day('D33R','17:45',1,'Finish the carrots and parsnips','When tender and glazed, take them out and toss with the vinegar. Keep hot.','ROOT',[edge('D24R',35),edge('D30H',10)],'roots'),
   day('D37','17:46',1,'Put the pre-baked Yorkshires in oven A','Check the temperature. Tap Mark done once the tray is in to start the packet timer.','YORK',[edge('D32',20,'start'),edge('D36'),edge('D33R'),edge('DPOTOUT')],'heat',[7,7]),
   day('D38','17:47',5,'Carve porchetta','Carve onto a prewarmed platter after the minimum rest. Add both sets of resting juices to the gravies and bring back to steaming.','PORK',[edge('D25',20),edge('D37')],'porkHold'),
+  day('DPIGOUT','17:52',2,'Take out the pigs in blankets','Check they are thoroughly cooked through, steaming hot in the centre with no pink sausage meat (or probe at 70°C for 2 minutes or equivalent), and the bacon is crisp. Follow the packet and keep them hot for serving. If not ready, continue cooking.','PIGS',[edge('DPIGLOAD',25),edge('DPIGTURN')],'pigsReady'),
   day('D39','17:54',2,'Take out the Yorkshires','Remove the puddings when the packet timer rings. Check the gravies are steaming and pour into warm jugs.','YORK',[edge('D37',7),edge('D38'),edge('D33')],'packet'),
-  day('D40','17:56',4,'Serve dinner','Check the food is ready and the gravies are steaming, and serve with apple sauce and horseradish. Chill leftovers promptly within two hours.','SAUCE',[edge('D39'),edge('D34')],'service')
+  day('D40','17:56',4,'Serve dinner','Check the food is ready and the gravies are steaming, and serve with the pigs in blankets, apple sauce and horseradish. Chill leftovers promptly within two hours.','SAUCE',[edge('D39'),edge('D34'),edge('DPIGOUT')],'service')
 ]
 
 // Calendars reserve exclusive appliances across the intervening active steps.
@@ -146,6 +152,7 @@ export const bookings = [
   { id:'vegetables', steps:['D24R', 'DREHEAT', 'D28R', 'D30H', 'DPOTOUT'], resources:['B'], from:'D22', to:'D33R', temperatures:[['D22',190]], label:'Carrots, parsnips and roast potatoes' },
   { id:'sides', resources:['H1','H2'], from:'D26', to:'D30', label:'Cabbage and purée' },
   { id:'gravy', steps:['D33', 'D39'], resources:['H3','H4'], from:'D27', to:'D40', label:'Both gravies' },
+  { id:'pigs', steps:['DPIGLOAD','DPIGTURN'], resources:['OUT'], from:'DPIGPRE', to:'DPIGOUT', temperatures:[['DPIGPRE',180]], label:'Pigs in blankets' },
   { id:'sprouts', steps:['D33'], resources:['H1','H2'], from:'D31', to:'D34', label:'Sprouts and pancetta' }
 ]
 
@@ -154,7 +161,8 @@ export const defaultSettings = {
   date:DAYS[2], serve:'18:00', guests:8, weights:{PORK:2000,BEEF:2000}, supplier:'', porkMinutes:240, beefMinutes:145,
   porkHigh:220, porkLow:160, porkHighMin:30, beefHigh:200, beefLow:160, beefHighMin:20,
   yorkMin:7, yorkMax:7, yorkTemp:200, yorkTransition:20,
-  available:{A:true,B:true,H1:true,H2:true,H3:true,H4:true,HOLD:true},
+  pigMinutes:25, pigTemp:180, pigPreheat:30,
+  available:{A:true,B:true,OUT:true,H1:true,H2:true,H3:true,H4:true,HOLD:true},
   capacities:{A:2.5,B:4,HOLD:0},
   potatoKitKg:1.75, confirmations:{}, quality:{}, overrides:{}, extras:[],
   alertEnabled:false, mute:false, volume:0.65, voice:'', speech:true, wake:false

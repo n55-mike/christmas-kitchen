@@ -27,12 +27,12 @@ export const unsettledLow = (state,ids,now) =>
   ids.filter(id => state.holds[id]?.at(-1)?.temp < 63 && !lowHoldSettled(state,id,now))
 const gatedResource = {
   D01:'pork',D03:'pork',D05:'beef',D07:'beef',DREHEAT:'vegetables',
-  D22:'vegetables',D24R:'vegetables',D26:'sides',D27:'gravy',D31:'sprouts',D32:'york',D37:'york'
+  DPIGPRE:'pigs',DPIGLOAD:'pigs',D22:'vegetables',D24R:'vegetables',D26:'sides',D27:'gravy',D31:'sprouts',D32:'york',D37:'york'
 }
 const preflightFor = {
   D01:['supplier','weights','profile','ovens','probes','fridge','holding','portions','trays'],
   D05:['supplier','weights','profile','ovens','probes','fridge','holding','portions','trays'],
-  D22:['ovens','portions','trays'],DREHEAT:['trays','fridge'],D26:['hob','holding'],D32:['packet','ovens']
+  DPIGPRE:['pigsPacket'],DPIGLOAD:['pigsPacket'],D22:['ovens','portions','trays'],DREHEAT:['trays','fridge'],D26:['hob','holding'],D32:['packet','ovens']
 }
 
 export function startBlockers(task,state,plan,now) {
@@ -129,6 +129,7 @@ export function finishBlockers(task,state,now) {
     case 'pancetta':
       if (!timestamped(record.pancettaOn)) result.push('Log when pancetta goes on the heat.')
       break
+    case 'pigsReady': explicit('Confirm the sausages are thoroughly cooked through, following the packet instructions.'); break
     case 'crisp': explicit('Confirm the potatoes are crisp and steaming hot throughout.'); break
     case 'roots': {
       explicit('Confirm the roots are tender.')

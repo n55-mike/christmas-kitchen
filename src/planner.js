@@ -40,6 +40,18 @@ function configure(settings) {
   byId.D37.instructions += ' Tap Mark done as soon as the tray goes in to start the timer.'
   byId.D39.activeDurationMin = Math.max(2,settings.yorkMax - settings.yorkMin)
   booking('york').temperatures[0][1] = settings.yorkTemp
+  // Work backwards from the desired finish when the packet differs from the default.
+  byId.DPIGLOAD.plannedStart = minute('17:24') + 25 - settings.pigMinutes
+  byId.DPIGTURN.plannedStart = byId.DPIGLOAD.plannedStart + byId.DPIGLOAD.activeDurationMin + Math.floor(settings.pigMinutes / 2)
+  byId.DPIGPRE.plannedStart = Math.min(minute('16:25'),byId.DPIGLOAD.plannedStart - settings.pigPreheat - 5)
+  changeLag('DPIGLOAD','DPIGPRE',settings.pigPreheat)
+  changeLag('DPIGTURN','DPIGLOAD',Math.floor(settings.pigMinutes / 2))
+  changeLag('DPIGOUT','DPIGLOAD',settings.pigMinutes)
+  byId.DPIGPRE.passiveDurationMin = settings.pigPreheat
+  byId.DPIGPRE.instructions = 'Set the outdoor oven to the packet setting (' + settings.pigTemp + '°C). Allow ' + settings.pigPreheat + ' min to heat up. Check actual heat before loading.'
+  byId.DPIGLOAD.passiveDurationMin = settings.pigMinutes
+  byId.DPIGLOAD.instructions = 'Arrange the chilled pigs in blankets on a separate tray in one layer. Check actual oven heat. Cook for ' + settings.pigMinutes + ' min or as directed by the packet. Tap Mark done when the tray is in.'
+  booking('pigs').temperatures[0][1] = settings.pigTemp
   for (const reservation of reservations) {
     for (const task of tasks) {
       if ([reservation.from,reservation.to,...(reservation.steps ?? [])].includes(task.id)) {
@@ -189,6 +201,12 @@ export function plan(state = { settings:defaultSettings, tasks:{}, holds:{} }, n
   if (state.tasks.D37?.packetLoaded != null && !state.tasks.D39?.actualStart) {
     preferred.D39 = (state.tasks.D37.packetLoaded - midnight)/60000 + settings.yorkMin
   }
+  // Once the tray is loaded, keep the checks anchored to its actual cooking clock.
+  if (state.tasks.DPIGLOAD?.actualFinish != null) {
+    const loaded = (state.tasks.DPIGLOAD.actualFinish - midnight) / 60000
+    if (!state.tasks.DPIGTURN?.actualStart) preferred.DPIGTURN = loaded + Math.floor(settings.pigMinutes / 2)
+    if (!state.tasks.DPIGOUT?.actualStart) preferred.DPIGOUT = loaded + settings.pigMinutes
+  }
   const makePlan = () => place(tasks,state.tasks,settings,midnight,preferred,now,missed)
   let { result,cook,issues } = makePlan()
   // Keep the final sequence together when either meat delays the oven handoff.
@@ -196,11 +214,12 @@ export function plan(state = { settings:defaultSettings, tasks:{}, holds:{} }, n
   const delay = Math.max(0,result.D21.end - minute('16:50') - offset,result.D25.end - minute('17:05') - offset)
   if (delay > 0) {
     for (const task of tasks) {
-      if (task.plannedStart < minute('16:50') || task.id === 'D25' || settings.overrides[task.id]?.start != null) continue
+      if ((task.plannedStart < minute('16:50') && task.id !== 'DPIGLOAD' && task.id !== 'DPIGTURN') || task.id === 'D25' || settings.overrides[task.id]?.start != null) continue
       // Once a tray is in, its checks must stay tied to its own clock.
       if (state.tasks.D24R?.actualStart && ['DREHEAT','D28R','D30H','D33R','DPOTOUT'].includes(task.id)) continue
       if (state.tasks.D26?.actualStart && task.id === 'D30') continue
       if (state.tasks.D37?.actualStart && task.id === 'D39') continue
+      if (state.tasks.DPIGLOAD?.actualFinish != null && ['DPIGTURN','DPIGOUT'].includes(task.id)) continue
       preferred[task.id] = Math.max(preferred[task.id],task.plannedStart + offset + delay)
     }
     ;({ result,cook,issues } = makePlan())
@@ -315,9 +334,13 @@ export function plan(state = { settings:defaultSettings, tasks:{}, holds:{} }, n
     }
   }
   // Keep true missed actions overdue while honouring edits, snoozes and dependency delays.
-  for (const task of Object.values(result)) task.dueMinute = task.id === 'D39' && state.tasks.D37?.packetLoaded != null
-    ? (state.tasks.D37.packetLoaded - midnight)/60000 + settings.yorkMin
-    : (duePlan ?? result)[task.id].start
+  for (const task of Object.values(result)) {
+    task.dueMinute = task.id === 'D39' && state.tasks.D37?.packetLoaded != null
+      ? (state.tasks.D37.packetLoaded - midnight)/60000 + settings.yorkMin
+      : ['DPIGTURN','DPIGOUT'].includes(task.id) && state.tasks.DPIGLOAD?.actualFinish != null
+        ? (state.tasks.DPIGLOAD.actualFinish - midnight)/60000 + (task.id === 'DPIGTURN' ? Math.floor(settings.pigMinutes / 2) : settings.pigMinutes)
+        : (duePlan ?? result)[task.id].start
+  }
   return {
     byId:result, tasks:Object.values(result).sort((a,b) => a.start - b.start || a.id.localeCompare(b.id)),
     cook, reservations:calendar, issues:[...new Set(issues)], warnings, unconfirmed, unready,

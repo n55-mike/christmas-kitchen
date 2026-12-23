@@ -36,7 +36,7 @@ test('1. Three seeded agendas, exact order, all named menu entries and valid age
   const ids = new Set(all.map(task => task.id))
   assert.equal(ids.size,all.length)
   assert.deepEqual([...new Set(all.map(task => task.day))].sort(),DAYS)
-  assert.deepEqual(recipes.map(recipe => recipe.id),['PORK','BEEF','POT','ROOT','SPROUT','CABBAGE','PUREE','BGRAVY','PGRAVY','YORK','SAUCE'])
+  assert.deepEqual(recipes.map(recipe => recipe.id),['PORK','BEEF','POT','ROOT','SPROUT','CABBAGE','PUREE','BGRAVY','PGRAVY','YORK','PIGS','SAUCE'])
   assert.doesNotMatch(JSON.stringify(all),/turkey|sirloin|homemade (?:yorkshire|batter)/i)
   for (const task of all) for (const dependency of task.dependencies) assert.ok(ids.has(dependency.id),task.id)
   for (const recipe of recipes) {
@@ -53,7 +53,7 @@ test('2. Baseline reaches 18:00 with one cook, legal handoffs, explicit safety a
   assert.equal(verified.forecast,verified.target)
   assert.deepEqual(verified.unconfirmed,[])
   assert.ok(verified.unready.includes('D40'))
-  assert.equal(plan().unconfirmed.length,11)
+  assert.equal(plan().unconfirmed.length,12)
   assert.ok(plan().warnings.some(text => text.includes('rib of beef needs to stay hot')))
   assert.deepEqual(validatePrep(),[])
   const beds = [['D01','D03',30,'start'],['D05','D07',25,'start'],['D03','D04',30],
@@ -65,7 +65,7 @@ test('2. Baseline reaches 18:00 with one cook, legal handoffs, explicit safety a
   }
   assert.equal(end(verified,'D33R') - end(verified,'D24R'),38)
   assert.equal(start(verified,'D33R') - end(verified,'D30H'),10)
-  assert.equal(end(verified,'D34') - start(verified,'D34'),4)
+  assert.equal(end(verified,'D34') - start(verified,'D34'),3)
   assert.equal(end(verified,'D21'),start(verified,'D22'))
   assert.equal(end(verified,'D30'),start(verified,'D31'))
   assert.equal(verified.reservations.find(item => item.id === 'beef').end,minute('16:50'))
@@ -128,7 +128,8 @@ test('4. Timers start at the actual boil on Christmas Eve and both trays share B
   assert.ok(prepBlockers(step('P2430'),state,boil+222*60000,true).length)
   const p = plan(state)
   assert.deepEqual(p.reservations.filter(r=>r.resources.includes('B')).map(r=>r.id),['beef','vegetables'])
-  assert.ok(!JSON.stringify(p.tasks).includes('outdoor'))
+  assert.deepEqual(p.reservations.filter(r=>r.resources.includes('OUT')).map(r=>r.id),['pigs'])
+  assert.ok(p.tasks.filter(t=>t.resources.some(r=>r.resource==='OUT')).every(t=>t.recipeId==='PIGS'))
   assert.equal(p.byId.DREHEAT.resources[0].temp,190)
   assert.equal(p.byId.D24R.resources[0].temp,190)
   assert.ok(startBlockers(p.byId.DREHEAT,state,p,at('17:08')).some(x=>x.includes('chilled')))
@@ -381,7 +382,7 @@ test('Potatoes use one hob ring and a single pan and tray at the eight-person lo
 test('Baseline operational walkthrough honours every actual-start, finish and release gate', () => {
   const state = configured()
   const slots = plan(state)
-  const heat = new Set(['D03','D07','DREHEAT','D24R','D37'])
+  const heat = new Set(['D03','D07','DREHEAT','D24R','D37','DPIGLOAD'])
   for (const task of slots.tasks) {
     const begin = slots.midnight + task.start * 60000
     const finish = slots.midnight + task.end * 60000
@@ -400,7 +401,7 @@ test('Baseline operational walkthrough honours every actual-start, finish and re
     if (task.id === 'D37') record.packetLoaded = finish
     if (task.id === 'D39') record.packetOut = finish
     if (['DHOLD','D36','D38','D40'].includes(task.id)) {
-      for (const id of ['BEEF','PORK','POT','ROOT','CABBAGE','PUREE','SPROUT','BGRAVY','PGRAVY','YORK']) {
+      for (const id of ['BEEF','PORK','POT','ROOT','CABBAGE','PUREE','SPROUT','BGRAVY','PGRAVY','YORK','PIGS']) {
         state.holds[id] = [{time:finish,temp:65}]
       }
     }
@@ -494,10 +495,10 @@ test('Three-day workload, recipe dates and print plan agree, including collectio
   const p = plan(state)
   const all = [...prepTasks,...p.tasks]
   const totals = DAYS.map(day => all.filter(t => t.day === day).reduce((sum,t) => sum + t.activeDurationMin,0))
-  assert.deepEqual(totals,[185,183,203])
+  assert.deepEqual(totals,[185,183,208])
   const printed = printView(state,p)
   const summaries = ['09:30–15:35 · 3 hr 5 min including collection and shopping',
-    '3 hr 3 min hands-on','3 hr 23 min hands-on across the day']
+    '3 hr 3 min hands-on','3 hr 28 min hands-on across the day']
   for (const [i,day] of DAYS.entries()) {
     assert.ok(todayView(state,p,at('09:00'),day).includes(summaries[i]))
     assert.ok(printed.includes(summaries[i]))
@@ -688,4 +689,69 @@ test('An omitted hot-hold reminder allows carving after the minimum rest', () =>
   assert.deepEqual(startBlockers(p.byId.D36,state,p,at('17:39')),[])
   state.tasks.D21.actualFinish = at('17:20')
   assert.ok(startBlockers(p.byId.D36,state,p,at('17:39')).length)
+})
+
+test('Pigs in blankets are on the list, scalable and allocated only to the outdoor oven', () => {
+  const s = configured()
+  const p = plan(s)
+  const shop = shoppingItems().find(i => i.id === 'pigs-in-blankets')
+  assert.equal(ingredientAmount(shop,8,true),'16')
+  assert.equal(ingredientAmount(shop,10,true),'20')
+  assert.match(shoppingView(s),/Ready-made pigs in blankets/)
+  assert.match(todayView(s,p,at('12:00'),DAYS[2]),/Pigs in blankets/)
+  assert.equal(p.forecast,p.target)
+  assert.deepEqual(p.reservations.find(r=>r.id==='pigs').resources,['OUT'])
+  assert.deepEqual([start(p,'DPIGPRE'),start(p,'DPIGLOAD'),start(p,'DPIGTURN'),start(p,'DPIGOUT')],[minute('16:25'),minute('17:24'),minute('17:38'),minute('17:52')])
+  assert.equal(start(p,'D39'),minute('17:54'))
+  for (const mins of [25,28,30]) {
+    const next = plan(configured({pigMinutes:mins}))
+    clean(next)
+    assert.equal(next.forecast,p.target)
+    assert.ok(start(next,'DPIGOUT') - end(next,'DPIGLOAD') >= mins)
+  }
+  s.settings.available.OUT = false
+  assert.ok(plan(s).issues.some(i=>i.includes('unavailable OUT')))
+  assert.ok(startBlockers(p.byId.DPIGPRE,s,p,at('16:25')).some(i=>i.includes('unavailable')))
+})
+
+test('Pigs timing follows the real load, readiness is explicit, and dinner waits for them', () => {
+  const s = configured()
+  s.tasks.DPIGPRE = completed('16:25','16:28')
+  s.tasks.DPIGLOAD = completed('17:25','17:27',{readiness:{confirmed:true}})
+  s.tasks.DPIGTURN = completed('17:39','17:40')
+  s.tasks.D34 = completed('17:35','17:38')
+  s.tasks.D39 = completed('17:54','17:56')
+  const p = plan(s)
+  const out = p.byId.DPIGOUT
+  assert.equal(out.dueMinute,minute('17:52'))
+  assert.ok(startBlockers(out,s,p,stamp('17:51',59)).length)
+  assert.deepEqual(startBlockers(out,s,p,at('17:52')),[])
+  assert.ok(startBlockers(p.byId.D40,s,p,at('17:56')).some(i=>i.includes('pigs in blankets')))
+  s.tasks.DPIGOUT = {actualStart:at('17:52')}
+  assert.ok(finishBlockers(out,s,at('17:54')).length)
+  s.tasks.DPIGOUT.readiness = {confirmed:true}
+  assert.deepEqual(finishBlockers(out,s,at('17:54')),[])
+  s.tasks.DPIGOUT.actualFinish = at('17:54')
+  assert.deepEqual(startBlockers(p.byId.D40,s,p,at('17:56')),[])
+})
+
+test('Upgrade from 1.5.2 preserves existing shopping and prep ticks and history', () => {
+  const old = configured()
+  old.seedHash = 'v1.5.2'
+  delete old.settings.available.OUT
+  delete old.settings.confirmations.pigsPacket
+  for (const key of ['pigMinutes','pigTemp','pigPreheat']) delete old.settings[key]
+  old.checked['shop:potatoes'] = true
+  old.prep.P2301 = londonInstant(DAYS[0],'09:30')
+  old.history.push({at:at('12:00'),label:'Old settings',before:copy(old.settings),diff:{}})
+  const {state,seedChanged}=parseBackup(old)
+  assert.equal(seedChanged,true)
+  assert.equal(state.checked['shop:potatoes'],true)
+  assert.equal(state.prep.P2301,old.prep.P2301)
+  assert.equal(state.checked['shop:pigs-in-blankets'],undefined)
+  assert.equal(state.settings.available.OUT,true)
+  assert.equal(state.settings.confirmations.pigsPacket,undefined)
+  assert.equal(state.settings.pigMinutes,25)
+  assert.equal(state.history[0].before.pigMinutes,25)
+  assert.deepEqual(parseBackup(makeBackup(state)).state,state)
 })

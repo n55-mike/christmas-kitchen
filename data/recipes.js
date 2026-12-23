@@ -141,6 +141,13 @@ export const recipes = [
     steps: [['D32', 'Preheat oven A after pork, using the packet setting.'], ['D37', 'Load frozen puddings on a tray. Use the packet time and temperature.'], ['D39', 'Remove at the actual packet endpoint and serve promptly.']]
   },
   {
+    id: 'PIGS', bought: true, title: 'Pigs in blankets', category: 'Sides', yield: '16 pieces', active: '5 min plus preheat', passive: 'About 25 min, follow packet',
+    equipment: 'Outdoor oven and separate baking tray',
+    ingredients: [chilled('pigs-in-blankets', 'Ready-made pigs in blankets', 16, '', { ready: true })],
+    advance: 'Keep chilled and check the use-by date. Follow the packet temperature and cooking time, allowing enough space on the tray.',
+    steps: [['DPIGPRE', 'Preheat the outdoor oven to the packet setting.'], ['DPIGLOAD', 'Arrange on a separate tray in one layer. Start the timer when loaded.'], ['DPIGTURN', 'Turn or check halfway through as directed.'], ['DPIGOUT', 'Cook thoroughly, check the centre and serve hot.']]
+  },
+  {
     id: 'SAUCE', bought: true, title: 'Apple sauce and horseradish', category: 'Condiments', yield: 'One jar of each', active: '2 min', passive: 'None',
     equipment: 'Two serving dishes and separate clean spoons',
     ingredients: [ingredient('apple-sauce', 'Bramley apple sauce', 200, 'g', 'Condiments', { max: 300, jars: true, ready: true }), ingredient('horseradish', 'Horseradish', 150, 'g', 'Condiments', { max: 200, jars: true, ready: true })],
