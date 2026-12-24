@@ -883,3 +883,23 @@ test('A saved 220°C pork start moves to 200°C fan, unless customised or alread
   old.tasks.D03 = completed('14:10','14:15')
   assert.equal(parseBackup(old).state.settings.porkHigh,220)
 })
+
+test('Ignoring or skipping every routine meat check leaves the dinner estimate alone', () => {
+  const checks = ['D09','D09B','D13','D17','D17B','D20','D23','D23P']
+  for (const skip of [false,true]) {
+    const s = configured()
+    if (skip) for (const id of checks) s.tasks[id] = {skipped:'Alarm is quiet'}
+    for (const task of plan(s).tasks) {
+      if (checks.includes(task.id) || task.start > minute('17:00')) continue
+      // Tick each ordinary step on time and see the estimate at the end of every check.
+      for (const check of checks) {
+        const due = plan(configured()).byId[check]
+        if (due.end <= task.start && due.end > task.start - 10) assert.equal(clock(plan(s,at('00:00') + due.end * 60000)),'18:00',check)
+      }
+      s.tasks[task.id] = { actualStart:at('00:00') + task.start * 60000,actualFinish:at('00:00') + task.end * 60000 }
+    }
+    const p = plan(s,at('17:06'))
+    assert.equal(clock(p),'18:00')
+    clean(p)
+  }
+})

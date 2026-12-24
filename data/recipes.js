@@ -26,7 +26,7 @@ export const recipes = [
     steps: [
       ['D02', 'Unwrap the pork and pat it dry. Set it on a rack in a roasting tin. The butcher has seasoned it with garlic and herbs. Add oil or salt to the skin only if the butcher recommends it.'],
       ['D03', 'Start at 200°C fan for 30 minutes, then turn the oven down to 160°C. Check the centre well before you expect it to be done. Follow the butcher’s safe cooking instructions if they differ.'],
-      ['D20', 'Check several thick spots with a clean probe. Avoid pockets of fat. Look for 70°C for 2 minutes or an equivalent time and temperature. If it’s cooked early, turn the oven down to 80°C fan and leave the pork in, keeping it above 63°C. To finish the crackling, turn the oven up to 220°C about 30 minutes before the pork comes out. Give it 10–20 minutes once hot and keep an eye on it.'],
+      ['D20', 'Set the probe alarm to 70°C when the pork goes in. When it sounds, check two other thick spots with a clean probe, avoiding pockets of fat. Look for 70°C for 2 minutes or an equivalent time and temperature. If it’s cooked early, turn the oven down to 80°C fan and leave the pork in, keeping it above 63°C. To finish the crackling, turn the oven up to 220°C about 30 minutes before the pork comes out. Give it 10–20 minutes once hot and keep an eye on it.'],
       ['D25', 'Rest the pork uncovered somewhere warm until you carve, for at least 20 minutes. Leaving it uncovered keeps the crackling crisp. Save the tin juices and skim off the fat. Check that it stays safely hot.'],
       ['D38', 'Carve at the last minute and tip the juices from the board into the gravy.']
     ]
@@ -39,7 +39,7 @@ export const recipes = [
     steps: [
       ['D06', 'Take the beef out of the fridge about an hour before cooking. Leave the fat and string on and pat it dry.'],
       ['D07', 'Roast at 200°C fan for 20 minutes, then turn down to 160°C for about 80 minutes. The time in the schedule is a guide.'],
-      ['D13', 'The butcher suggests 20 minutes per 500g for medium rare, so 80 minutes at 160°C for 2 kg after the first 20 minutes at 200°C. Baste with the tin juices and probe the centre every 10–15 minutes from 15:30. It may be ready early, so take it out as soon as it reads 50–52°C.'],
+      ['D13', 'The butcher suggests 20 minutes per 500g for medium rare, so 80 minutes at 160°C for 2 kg after the first 20 minutes at 200°C. Set the probe alarm to 50°C when the beef goes in and glance at the reading from 15:30. It may be ready early, so take it out as soon as the alarm sounds.'],
       ['D21', 'Save the juices from the tin. Rest the beef on a warm dish, loosely covered with foil, for at least 20 minutes. It will carry on warming to medium rare. UK food safety advice is to cook rolled joints all the way through, so cook slices through for anyone pregnant, very young, older or unwell.'],
       ['D36', 'If the outside feels cool after resting, put the beef in oven A, uncovered, for 5 minutes at about 17:34, while the oven heats for the Yorkshires. Take it out sooner if the centre reaches 55°C. Snip off the string, carve across the grain and save the resting juices for the gravy. The end slices will be the most cooked.']
     ]

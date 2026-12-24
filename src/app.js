@@ -388,7 +388,7 @@ function applyTask(task,intent,fromDialog = false) {
     if (id === 'DPIGLOAD') addTimer('Turn or check the pigs in blankets',Math.floor(state.settings.pigMinutes / 2),now,'DPIGTURN-check')
     if (['D23','D23P'].includes(id)) {
       const key = id === 'D23' ? 'BEEF' : 'PORK'
-      if (!state.tasks[holdItems[key].from]?.actualFinish) addTimer('Probe the ' + (key === 'BEEF' ? 'beef' : 'pork') + ' again if still roasting',15,now,'probe-' + key)
+      if (!state.tasks[holdItems[key].from]?.actualFinish) addTimer('Glance at the ' + (key === 'BEEF' ? 'beef' : 'pork') + ' reading if still roasting',15,now,'probe-' + key)
     }
     closeDialog()
     stateChanged()
