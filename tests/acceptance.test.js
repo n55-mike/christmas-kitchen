@@ -68,7 +68,7 @@ test('2. Baseline reaches 18:00 with one cook, legal handoffs, explicit safety a
   assert.equal(end(verified,'D34') - start(verified,'D34'),3)
   assert.ok(end(verified,'D21') <= start(verified,'D22'))
   assert.equal(end(verified,'D30'),start(verified,'D31'))
-  assert.equal(verified.reservations.find(item => item.id === 'beef').end,minute('16:30'))
+  assert.equal(verified.reservations.find(item => item.id === 'beef').end,minute('16:50'))
   assert.ok(validateIntervals([
     { id:'X',start:1,end:5,resources:['A'],temperatures:[['X',200]] },
     { id:'Y',start:4,end:7,resources:['A'],temperatures:[['Y',160]] }
@@ -633,9 +633,9 @@ test('A low hot-hold reading can be dealt with, so dinner is never stuck', () =>
   assert.throws(() => parseBackup({...state,holds:{BEEF:[{time:1,temp:60,action:'ignore'}]}}),/Invalid/)
 })
 
-test('Medium rare beef: 80 minutes, a 50°C centre and a rest below 63°C raise no conflict or block', () => {
+test('Medium rare beef: 20 + 80 minutes, a 50°C centre and a rest below 63°C raise no conflict or block', () => {
   const state = configured()
-  assert.equal(start(plan(state),'D21') - end(plan(state),'D07'),80)
+  assert.equal(start(plan(state),'D21') - end(plan(state),'D07'),100)
   state.tasks.D21 = { actualStart:at('16:25'),readiness:{BEEF:[{temp:48,seconds:0}]} }
   assert.deepEqual(finishStops(plan(state).byId.D21,state,at('16:26')),[])
   assert.match(finishBlockers(plan(state).byId.D21,state,at('16:26')).join(' '),/50–52°C/)
@@ -647,16 +647,21 @@ test('Medium rare beef: 80 minutes, a 50°C centre and a rest below 63°C raise 
   clean(p)
   assert.deepEqual(finishStops(p.byId.D36,state,at('17:44')),[])
   assert.ok(finishStops(p.byId.D36,state,at('18:31')).length)
-  // Twenty extra minutes in the oven costs dinner five at most.
-  assert.ok(plan(configured({beefMinutes:100})).forecast <= at('18:05'))
+  // Ready early: it comes out, oven B keeps its 16:50 change and dinner stays put.
+  const early = configured()
+  early.tasks.D07 = completed('14:55','15:05')
+  early.tasks.D21 = completed('16:05','16:10',{readiness:{BEEF:[{temp:51,seconds:0}]}})
+  assert.equal(start(plan(early),'D22'),minute('16:50'))
+  assert.equal(clock(plan(early)),'18:00')
 })
 
-test('A saved v1.5.5 beef time moves to medium rare, unless customised or already roasting', () => {
+test('A saved v1.5.5 or v1.5.6 beef time moves to medium rare, unless customised or already roasting', () => {
   const old = configured({beefMinutes:145})
   old.seedHash = 'v155seed'
   old.checked['shop:potatoes'] = true
   const moved = parseBackup(old).state
-  assert.equal(moved.settings.beefMinutes,80)
+  assert.equal(moved.settings.beefMinutes,100)
+  assert.equal(parseBackup({...old,settings:{...old.settings,beefMinutes:80}}).state.settings.beefMinutes,100)
   assert.deepEqual(moved.checked,old.checked)
   assert.equal(parseBackup({...old,settings:{...old.settings,beefMinutes:150}}).state.settings.beefMinutes,150)
   old.tasks.D07 = completed('14:15','14:20')
@@ -681,9 +686,9 @@ test('Holding logs are optional through service, but known lows and final cookin
 test('Five missed probes do not delay dinner or change the saved record', () => {
   const state = configured()
   const missed = ['D09','D09B','D13','D17','D17B']
-  const now = at('16:26')
+  const now = at('16:46')
   for (const task of plan(state).tasks) {
-    if (missed.includes(task.id) || task.end > minute('16:25')) continue
+    if (missed.includes(task.id) || task.end > minute('16:45')) continue
     state.tasks[task.id] = {actualStart:at('00:00') + task.start*60000,actualFinish:at('00:00') + task.end*60000}
   }
   const live = plan(state,now)
@@ -694,7 +699,7 @@ test('Five missed probes do not delay dinner or change the saved record', () => 
     assert.ok(!live.cook.some(t => t.id === id))
   }
   assert.equal(live.byId.D21.status,'pending')
-  state.tasks.D09 = {deferredUntil:at('16:35')}
+  state.tasks.D09 = {deferredUntil:at('16:55')}
   assert.equal(plan(state,now).byId.D09.status,'pending')
 })
 
@@ -783,7 +788,7 @@ test('The revised 2 kg porchetta profile preserves the oven handoffs and dinner 
   assert.equal(end(p,'D03'),minute('14:15'))
   assert.equal(end(p,'D07'),minute('15:05'))
   assert.equal(start(p,'D04'),minute('14:45'))
-  assert.equal(start(p,'D21'),minute('16:25'))
+  assert.equal(start(p,'D21'),minute('16:45'))
   assert.equal(start(p,'D25'),minute('17:00'))
   assert.equal(clock(p),'18:00')
   clean(p)

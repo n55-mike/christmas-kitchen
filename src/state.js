@@ -124,9 +124,9 @@ export function parseBackup(input) {
       && state.settings.porkHighMin === 30) {
     state.settings.porkMinutes = defaultSettings.porkMinutes
   }
-  // v1.5.6 follows the butcher's medium rare timing for the unchanged 2 kg rib.
+  // The butcher's medium rare timing (20 + 80 min) replaces the v1.5.5 and v1.5.6 defaults.
   if (state.seedHash !== seedHash && !state.tasks?.D07?.actualStart
-      && state.settings?.beefMinutes === 145 && state.settings.weights?.BEEF === 2000
+      && [145,80].includes(state.settings?.beefMinutes) && state.settings.weights?.BEEF === 2000
       && state.settings.beefHigh === 200 && state.settings.beefLow === 160
       && state.settings.beefHighMin === 20) {
     state.settings.beefMinutes = defaultSettings.beefMinutes

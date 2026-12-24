@@ -32,14 +32,14 @@ export const recipes = [
     ]
   },
   {
-    id: 'BEEF', title: 'Boned and rolled rib of beef', category: 'Roasts', yield: '2 kg ordered joint', active: '35 min plus checks', passive: '1 h 20 min estimated, plus about an hour’s rest',
+    id: 'BEEF', title: 'Boned and rolled rib of beef', category: 'Roasts', yield: '2 kg ordered joint', active: '35 min plus checks', passive: '1 h 40 min estimated, plus about 50 min rest',
     equipment: 'Oven B, roasting tin, clean probe, carving board, loose foil',
     ingredients: [ingredient('beef', 'Boned and rolled rib of beef', 2000, 'g', 'Meat order', { ordered: true }), oil, seasoning],
     advance: 'Keep the joint wrapped on the bottom shelf of the fridge at 5°C or below. Ask the butcher about the use-by date and cooking instructions when you collect it.',
     steps: [
       ['D06', 'Take the beef out of the fridge about an hour before cooking. Leave the fat and string on and pat it dry.'],
-      ['D07', 'Roast at 200°C fan for 20 minutes, then turn down to 160°C. The time in the schedule is a guide.'],
-      ['D13', 'The butcher suggests 20 minutes per 500g for medium rare, so about 80 minutes for 2 kg. Baste with the tin juices and probe the centre every 10 minutes from 15:45. Take it out at 50–52°C.'],
+      ['D07', 'Roast at 200°C fan for 20 minutes, then turn down to 160°C for about 80 minutes. The time in the schedule is a guide.'],
+      ['D13', 'The butcher suggests 20 minutes per 500g for medium rare, so 80 minutes at 160°C for 2 kg after the first 20 minutes at 200°C. Baste with the tin juices and probe the centre every 10 minutes from 15:45. It may be ready early, so take it out as soon as it reads 50–52°C.'],
       ['D21', 'Save the juices from the tin. Rest the beef on a warm dish, loosely covered with foil, for at least 20 minutes. It will carry on warming to medium rare. UK food safety advice is to cook rolled joints all the way through, so cook slices through for anyone pregnant, very young, older or unwell.'],
       ['D36', 'Snip off the string, carve across the grain and save the resting juices for the gravy. The end slices will be the most cooked.']
     ]
