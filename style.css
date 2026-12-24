@@ -116,7 +116,9 @@ dialog::backdrop { background:#162e26a6 }
 .close { flex:none; width:44px; font-size:1.45rem; padding:0 }
 .dialog-meta { color:var(--red-deep); font-size:.82rem; font-weight:700 }
 .gate-list,#dialog-message { padding:10px 13px; background:var(--rose); color:var(--red-deep); border-radius:8px; font-size:.86rem }
-.gate-list { padding-left:27px }
+.gate-list ul { margin:4px 0 0; padding-left:18px }
+.gate-list.note-list { background:transparent; border:1px solid var(--line); color:inherit }
+.gate-list + .gate-list { margin-top:8px }
 fieldset { min-width:0; border:1px solid var(--line); border-radius:8px; padding:8px 11px }
 legend { padding:0 5px; font-weight:700 }
 .hold-row,.timer-row { display:flex; align-items:center; justify-content:space-between; gap:12px; border-bottom:1px solid var(--line); padding:5px 0 }

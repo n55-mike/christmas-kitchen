@@ -16,7 +16,7 @@ export const potatoGrams = 1750
 
 export const recipes = [
   {
-    id: 'PORK', title: 'Seasoned porchetta', category: 'Roasts', yield: '2 kg ordered joint', active: '40 min plus checks', passive: '2 h 20 min estimated, plus 20–30 min rest',
+    id: 'PORK', title: 'Seasoned porchetta', category: 'Roasts', yield: '2 kg ordered joint', active: '40 min plus checks', passive: '2 h 45 min estimated, plus 20–30 min rest',
     equipment: 'Oven A, roasting tin and rack, clean probe, carving board',
     ingredients: [
       ingredient('pork', 'Seasoned porchetta', 2000, 'g', 'Meat order', { ordered: true }),
@@ -26,8 +26,8 @@ export const recipes = [
     steps: [
       ['D02', 'Unwrap the pork and pat it dry. Set it on a rack in a roasting tin. The butcher has seasoned it with garlic and herbs. Add oil or salt to the skin only if the butcher recommends it.'],
       ['D03', 'Start at 220°C fan for 30 minutes, then turn the oven down to 160°C. Check the centre well before you expect it to be done. Follow the butcher’s safe cooking instructions if they differ.'],
-      ['D20', 'Check several thick spots with a clean probe. Avoid pockets of fat. Look for 70°C for 2 minutes or an equivalent time and temperature. If the meat is cooked through and the crackling still needs work, turn the oven up to 220°C and give it 10–20 minutes once hot. Keep an eye on it.'],
-      ['D25', 'Rest the pork uncovered for 20–30 minutes to keep the crackling crisp. Save the tin juices and skim off the fat. If the pork is ready early, check that it stays safely hot and give the crackling a quick blast if needed.'],
+      ['D20', 'Check several thick spots with a clean probe. Avoid pockets of fat. Look for 70°C for 2 minutes or an equivalent time and temperature. If it’s cooked early, turn the oven down to 80°C fan and leave the pork in, keeping it above 63°C. To finish the crackling, turn the oven up to 220°C about 30 minutes before the pork comes out. Give it 10–20 minutes once hot and keep an eye on it.'],
+      ['D25', 'Rest the pork uncovered for 20–30 minutes to keep the crackling crisp. Save the tin juices and skim off the fat. Check that it stays safely hot.'],
       ['D38', 'Carve at the last minute and tip the juices from the board into the gravy.']
     ]
   },

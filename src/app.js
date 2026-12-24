@@ -2,7 +2,7 @@ import { DAYS, defaultSettings, holdItems, preflight, prepTasks, minute } from '
 import { copy, freshState, loadState, writeState, makeBackup, parseBackup, importState } from './state.js'
 import { plan, validateSettings } from './planner.js'
 import { countdown, durationText, londonInstant, londonParts, simulatedNow, validTime } from './clock.js'
-import { coreReady, finishBlockers, startBlockers, prepBlockers, prepById, tickTimers, timerAction, alertsDue, scheduleReminder, holdDishes, unsettledLow } from './kitchen.js'
+import { coreReady, finishStops, startBlockers, prepBlockers, prepById, tickTimers, timerAction, alertsDue, scheduleReminder, holdDishes, unsettledLow } from './kitchen.js'
 import { unlockAlerts, playAlert, testAlert, keepAwake } from './alerts.js'
 import {
   escape, button, todayView, taskGroups, taskAction, recipesView, recipeResults, shoppingView, settingsView,
@@ -82,7 +82,7 @@ function notice(message) {
   } else {
     $('#toast').textContent = message
     $('#toast').hidden = false
-    toastTimeout = setTimeout(() => { $('#toast').hidden = true },5000)
+    toastTimeout = setTimeout(() => { $('#toast').hidden = true },message.length > 80 ? 12000 : 5000)
   }
   announce(message)
 }
@@ -197,9 +197,8 @@ function taskTimeAlerts(now) {
     for (const task of schedule.tasks) {
       if (!['pending','active'].includes(task.status)) continue
       const at = eventStart + task.dueMinute * 60000
-      const ready = !startBlockers(task,state,schedule,now).length
       if (task.status === 'pending' && (!state.tasks[task.id]?.deferredUntil || now >= state.tasks[task.id].deferredUntil)) {
-        items.push({ id:'due-' + task.id,at,label:task.title + ' at ' + timeOf(at) + (ready ? '' : '. Prerequisite checks are pending') })
+        items.push({ id:'due-' + task.id,at,label:task.title + ' at ' + timeOf(at) })
       }
     }
   }
@@ -346,18 +345,12 @@ function applyTask(task,intent,fromDialog = false) {
   const now = getNow()
   const record = state.tasks[id] ??= {}
   if (intent === 'start' && task.status === 'pending') {
-    const blockers = startBlockers(task,state,schedule,now)
-    if (londonParts(now).date !== state.settings.date) blockers.push('Cooking records are available on the serving date. Use test mode to rehearse.')
-    if (['heat','boil'].includes(task.readinessGate) && !record.readiness?.confirmed) blockers.push('Tick the check for oven heat or the rolling boil first.')
-    if (task.id === 'D25' && !record.readiness?.confirmed) blockers.push('Confirm the crackling is ready before removal.')
-    if (Object.values(state.reminders).some(reminder => reminder.actualStart != null && !reminder.done && !reminder.reason) && task.activeDurationMin > 0) {
-      blockers.push('Complete the check already in progress.')
-    }
-    if (blockers.length) {
+    if (londonParts(now).date !== state.settings.date) {
       persist()
-      if (!fromDialog) openTask(id)
-      return notice(blockers.join(' '))
+      return notice('Cooking starts on the serving date. Use test mode to rehearse.')
     }
+    // Unmet checks are shown as notes. They never hold up a start.
+    const notes = startBlockers(task,state,schedule,now)
     record.actualStart = now
     delete record.deferredUntil
     if (task.id === 'D32') record.heatChanged = now
@@ -370,10 +363,11 @@ function applyTask(task,intent,fromDialog = false) {
     stateChanged()
     if (fromDialog && task.activeDurationMin !== 0) openTask(id)
     else focusTaskControl(id)
-    return notice(task.activeDurationMin === 0 ? 'Rolling boil recorded. The 10-minute timer is running.' : 'Task started.')
+    return notice(task.activeDurationMin === 0 ? 'Rolling boil recorded. The 10-minute timer is running.'
+      : 'Task started.' + (notes.length && !fromDialog ? ' Worth checking: ' + notes[0] : ''))
   }
   if (intent === 'finish' && task.status === 'active') {
-    const blockers = finishBlockers(task,state,now)
+    const blockers = finishStops(task,state,now)
     if (blockers.length) {
       persist()
       if (!fromDialog) openTask(id)
@@ -437,8 +431,7 @@ function markPrep(id,confirmed = false) {
       <button class="button primary">Confirm refrigeration</button></form>`)
     return
   }
-  const blockers = prepBlockers(task,state,getNow(),confirmed)
-  if (blockers.length) return notice(blockers.join(' '))
+  const notes = prepBlockers(task,state,getNow(),confirmed)
   state.prep[id] = getNow()
   if (task.timer) {
     const names = {P2421:'Check oven B is at 200°C',P2423:'Drain the potatoes',P2424:'Potatoes steam dried',P2425:'Fat ready for potatoes',P2426:'Check the roast potatoes',P2429:'Refrigerate the roast potatoes'}
@@ -450,7 +443,8 @@ function markPrep(id,confirmed = false) {
   }
   closeDialog()
   stateChanged()
-  notice(task.timer ? 'Timer started for ' + task.timer + ' minutes.' : 'Ticked off.')
+  notice((task.timer ? 'Timer started for ' + task.timer + ' minutes.' : 'Ticked off.')
+    + (notes.length ? ' Worth checking: ' + notes.join(' ') : ''))
 }
 
 function processSettings(form) {
@@ -496,7 +490,7 @@ function showSimClock() {
 function showLowHold(from) { showDialog('Below 63°C',lowHoldDialog(state,from,getNow())) }
 function showCrisp() {
   const crisp = state.tasks.D20?.crisp
-  showDialog('Optional pork crackling finish',`<p>Use only after passing core checks. Set oven A to 220°C and record actual heat before timing. Watch closely.</p>
+  showDialog('Optional pork crackling finish',`<p>Best once the pork has passed its core check. Set oven A to 220°C and start timing when it’s hot. Watch closely.</p>
     <form id="crisp-form"><label>Time at 220°C (min)<input name="minutes" type="number" min="10" max="20" value="${crisp?.minutes ?? 10}" required></label>
       <label class="check-field"><input name="heat" type="checkbox"${crisp?.actualHeat != null ? ' checked' : ''}> A has reached 220°C</label>
       <button class="button primary">Record crisping</button></form>
@@ -596,10 +590,6 @@ document.addEventListener('click',async event => {
       const record = state.tasks[id]
       if (!record || record.actualStart == null || record.actualFinish != null || !['rollingBoil','chestnuts','sidesOn','graviesOn','pancettaOn','packetOut'].includes(key)) break
       if (record[key] != null) return notice('Already logged at ' + timeOf(record[key]) + '.')
-      if (key === 'chestnuts' && !(now >= (state.tasks.D31?.pancettaOn ?? Infinity) + 6 * 60000)) return notice('Allow at least six full minutes of frying before adding chestnuts.')
-      if (key === 'packetOut' && now < (state.tasks.D37?.packetLoaded ?? Infinity) + state.settings.yorkMin * 60000) {
-        return notice('The packet minimum from actual loading has not elapsed.')
-      }
       record[key] = now
       const named = {
         rollingBoil:['Sprout blanch',4],chestnuts:['Chestnuts in pan',2],sidesOn:['Check reheated sides',15],
@@ -722,14 +712,13 @@ document.addEventListener('submit',async event => {
       notice(dishes.some(id => get(id) === 'again') ? 'Heat it up, then record the new temperature.' : 'Saved. You can carry on.'); break
     }
     case 'crisp-form': {
-      const readings = state.tasks.D25?.readiness?.PORK
-      if (!coreReady(readings)) return notice('Record and save a passing three-point pork probe check on D25 first.')
+      const passed = coreReady(state.tasks.D25?.readiness?.PORK)
       const now = getNow()
       const prior = state.tasks.D20 ??= {}
       const actualHeat = values.has('heat') ? prior.crisp?.actualHeat ?? now : null
       prior.crisp = { minutes:Number(get('minutes')),settingAt:prior.crisp?.settingAt ?? now,actualHeat }
       if (actualHeat != null) addTimer('Pork crackling finish',prior.crisp.minutes,actualHeat,'pork-crisp')
-      stateChanged(); closeDialog(); notice('Crackling finish recorded.'); break
+      stateChanged(); closeDialog(); notice('Crackling finish recorded.' + (passed ? '' : ' The pork has no passing core temperature yet, so probe it before it comes out.')); break
     }
     case 'reminder-add-form':
       closeDialog(); addCheck(get('name'),Number(get('delay')),Number(get('duration'))); break
@@ -740,10 +729,6 @@ document.addEventListener('submit',async event => {
         if (!get('reason')) return notice('Enter a reason before skipping.')
         reminder.reason = get('reason')
       } else if (intent === 'start') {
-        if (schedule.tasks.some(task => task.status === 'active' && task.activeDurationMin > 0)
-            || Object.values(state.reminders).some(item => item.actualStart != null && !item.done && !item.reason)) {
-          return notice('Finish the active hands-on task before starting this check.')
-        }
         reminder.actualStart = getNow()
       } else reminder.done = getNow()
       stateChanged(); closeDialog(); break

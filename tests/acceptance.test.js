@@ -6,7 +6,7 @@ import { cookingTasks, prepTasks, DAYS, minute, preflight } from '../data/schedu
 import { recipes, cookingRecipes, shoppingItems, ingredientAmount } from '../data/recipes.js'
 import { validateIntervals, plan, validatePrep, prepPlan } from '../src/planner.js'
 import { countdown, londonInstant, londonParts, simulatedNow } from '../src/clock.js'
-import { coreReady, startBlockers, finishBlockers, prepBlockers, tickTimers, timerAction, alertsDue, scheduleReminder, unsettledLow } from '../src/kitchen.js'
+import { coreReady, startBlockers, finishBlockers, finishStops, prepBlockers, tickTimers, timerAction, alertsDue, scheduleReminder, unsettledLow } from '../src/kitchen.js'
 import { freshState, writeState, loadState, parseBackup, makeBackup, importState, copy, keys } from '../src/state.js'
 import { taskGroups, taskAction, prepRemaining, todayView, printView, recipesView, shoppingView } from '../src/view.js'
 
@@ -292,13 +292,13 @@ test('8b. Print renders all dishes, preparation and references; timer and safety
 test('Due controls show direct actions; checks and the rest of the agenda stay accessible', () => {
   const state = configured()
   let p = plan(state)
-  const due = todayView(state,p,at('13:50'),DAYS[2])
+  const due = todayView(state,p,at('13:45'),DAYS[2])
   assert.match(due,/data-phase="Due now"/)
   assert.match(due,/data-action="quick-start" data-id="D05"/)
   assert.match(due,/data-action="dismiss-task" data-id="D05"/)
-  state.tasks.D05 = { actualStart:at('13:50') }
+  state.tasks.D05 = { actualStart:at('13:45') }
   p = plan(state)
-  const active = todayView(state,p,at('13:52'),DAYS[2])
+  const active = todayView(state,p,at('13:47'),DAYS[2])
   assert.match(active,/data-phase="In progress"/)
   assert.match(active,/data-action="quick-finish" data-id="D05"/)
   assert.deepEqual(taskAction({...p.byId.D03,blockers:[]}),['task','Check & start'])
@@ -471,7 +471,7 @@ test('Older saved progress and undo history migrate to two ovens without certify
 
 test('Both trays wait for the beef, confirmed temperature, storage and available space', () => {
   const s=configured()
-  s.tasks.D05=completed('13:50','13:55')
+  s.tasks.D05=completed('13:45','13:50')
   const p=plan(s)
   assert.ok(startBlockers(p.byId.D22,s,p,at('16:50')).some(text=>text.includes('occupied')))
   assert.equal(p.byId.DREHEAT.readinessGate,'heat')
@@ -506,8 +506,8 @@ test('Three-day workload, recipe dates and print plan agree, including collectio
   const early = prepTasks.filter(t => t.day === DAYS[0]).map(t => t.id)
   for (const id of ['P2416','P2403','P2405','P2306']) assert.ok(early.includes(id))
   assert.equal(prepTasks.some(t => t.recipeId === 'ROOT'),false)
-  assert.equal(start(p,'DROOTPREP'),minute('14:45'))
-  assert.ok(end(p,'D03') <= start(p,'DROOTPREP') && end(p,'DROOTPREP') < start(p,'D04'))
+  assert.equal(start(p,'DROOTPREP'),minute('14:20'))
+  assert.ok(end(p,'D07') <= start(p,'DROOTPREP') && end(p,'DROOTPREP') < start(p,'D08'))
   assert.ok(p.byId.D18.dependencies.some(d => d.id === 'DROOTPREP'))
   assert.equal(clock(p),'18:00')
 })
@@ -732,7 +732,7 @@ test('Pigs timing follows the real load, readiness is explicit, and dinner waits
   s.tasks.DPIGOUT.readiness = {confirmed:true}
   assert.deepEqual(finishBlockers(out,s,at('17:54')),[])
   s.tasks.DPIGOUT.actualFinish = at('17:54')
-  assert.deepEqual(startBlockers(p.byId.D40,s,p,at('17:56')),[])
+  assert.ok(startBlockers(p.byId.D40,s,p,at('17:56')).every(i=>i.includes('no passing core temperature')))
 })
 
 test('Upgrade from 1.5.2 preserves existing shopping and prep ticks and history', () => {
@@ -760,14 +760,17 @@ test('Upgrade from 1.5.2 preserves existing shopping and prep ticks and history'
 test('The revised 2 kg porchetta profile preserves the oven handoffs and dinner at 18:00', () => {
   const s = configured()
   const p = plan(s)
-  assert.equal(s.settings.porkMinutes,140)
-  assert.equal(start(p,'D05'),minute('13:50'))
-  assert.equal(end(p,'D03'),minute('14:40'))
-  assert.equal(start(p,'D04'),minute('15:10'))
+  assert.equal(s.settings.porkMinutes,165)
+  assert.equal(start(p,'D06'),minute('13:25'))
+  assert.equal(start(p,'D01'),minute('13:40'))
+  assert.equal(end(p,'D03'),minute('14:15'))
+  assert.equal(end(p,'D07'),minute('14:20'))
+  assert.equal(start(p,'D04'),minute('14:45'))
+  assert.equal(start(p,'D21'),minute('16:45'))
   assert.equal(start(p,'D25'),minute('17:00'))
   assert.equal(clock(p),'18:00')
   clean(p)
-  assert.match(recipesView(s,'','PORK'),/140 min estimated/)
+  assert.match(recipesView(s,'','PORK'),/165 min estimated/)
   assert.deepEqual(parseBackup(makeBackup(s)).state,s)
 })
 
@@ -777,7 +780,7 @@ test('Existing four-hour default is updated without losing prep, shopping or cus
   old.checked['shop:potatoes'] = true
   old.prep.P2301 = londonInstant(DAYS[0],'09:30')
   const migrated = parseBackup(old).state
-  assert.equal(migrated.settings.porkMinutes,140)
+  assert.equal(migrated.settings.porkMinutes,165)
   assert.deepEqual(migrated.checked,old.checked)
   assert.deepEqual(migrated.prep,old.prep)
   assert.equal(clock(plan(migrated)),'18:00')
@@ -785,4 +788,52 @@ test('Existing four-hour default is updated without losing prep, shopping or cus
   assert.equal(parseBackup({...old,settings:{...old.settings,weights:{...old.settings.weights,PORK:3000}}}).state.settings.porkMinutes,240)
   old.tasks.D03 = completed('12:55','13:00')
   assert.equal(parseBackup(old).state.settings.porkMinutes,240)
+})
+
+test('A saved v1.5.4 pork time moves to the earlier start, unless it was customised or the roast has begun', () => {
+  const old = configured({porkMinutes:140,mute:true})
+  old.seedHash = 'v154seed'
+  old.checked['shop:potatoes'] = true
+  old.prep.P2301 = londonInstant(DAYS[0],'09:30')
+  const migrated = parseBackup(old).state
+  assert.equal(migrated.settings.porkMinutes,165)
+  assert.equal(migrated.settings.mute,true)
+  assert.deepEqual(migrated.checked,old.checked)
+  assert.deepEqual(migrated.prep,old.prep)
+  const p = plan(migrated)
+  assert.equal(end(p,'D03'),minute('14:15'))
+  assert.equal(start(p,'D25'),minute('17:00'))
+  assert.equal(parseBackup({...old,settings:{...old.settings,porkMinutes:150}}).state.settings.porkMinutes,150)
+  old.tasks.D03 = completed('14:35','14:40')
+  assert.equal(parseBackup(old).state.settings.porkMinutes,140)
+  // Someone who chooses 140 on the current version keeps it.
+  assert.equal(parseBackup(makeBackup(configured({porkMinutes:140}))).state.settings.porkMinutes,140)
+})
+
+test('Unticked checks and prep are notes; only food-safety readings hold back Mark done', () => {
+  const s = freshState()
+  const p = plan(s,at('13:40'))
+  assert.equal(p.unconfirmed.length,Object.keys(preflight).length)
+  assert.deepEqual(startBlockers(p.byId.D01,s,p,at('13:40')),[])
+  for (const task of p.tasks) assert.ok(!['View checks'].includes(taskAction({...task,blockers:['x']})[1]),task.id)
+  const held = p.tasks.filter(task => finishStops(task,s,at('18:00')).length).map(task => task.id).sort()
+  assert.deepEqual(held,['D21','D25','D30','DPIGOUT','DPOTOUT','D40'].sort())
+  assert.ok(startBlockers(p.byId.D36,s,p,at('17:39')).some(text => text.includes('no passing core temperature')))
+  s.tasks.D25 = { actualStart:at('17:00'),readiness:{PORK:safe()} }
+  assert.deepEqual(finishStops(p.byId.D25,s,at('17:01')),[])
+})
+
+test('Starting a later step clears the unticked steps before it, but never a meat check', () => {
+  const s = freshState()
+  s.tasks.D03 = completed('14:10','14:15')
+  s.tasks.D07 = completed('14:15','14:20')
+  let p = plan(s,at('14:30'))
+  for (const id of ['D01','D02','D05','D06']) assert.equal(p.byId[id].status,'missed',id)
+  assert.equal(clock(p),'18:00')
+  s.tasks.D22 = { actualStart:at('16:50') }
+  s.tasks.D36 = { actualStart:at('17:39') }
+  p = plan(s,at('17:40'))
+  assert.equal(p.byId.D21.status,'pending')
+  assert.equal(p.byId.D25.status,'pending')
+  assert.deepEqual(parseBackup(makeBackup(s)).state,s)
 })

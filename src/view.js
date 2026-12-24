@@ -2,7 +2,7 @@ import { recipes, cookingRecipes, ingredientAmount, shoppingItems } from '../dat
 import { DAYS, defaultSettings, holdItems, preflight, resourceLabels, prepTasks } from '../data/schedule.js'
 import { countdown, durationText, formatMinute, londonParts } from './clock.js'
 import { prepPlan } from './planner.js'
-import { finishBlockers, startBlockers, holdDishes, serveBy, unsettledLow } from './kitchen.js'
+import { finishBlockers, finishStops, startBlockers, holdDishes, serveBy, unsettledLow } from './kitchen.js'
 
 export const escape = value => String(value ?? '').replace(/[&<>"']/g, char => ({
   '&':'&amp;', '<':'&lt;', '>':'&gt;', '"':'&quot;', "'":'&#39;'
@@ -150,7 +150,7 @@ export function taskAction(task) {
   if (task.status === 'active') return task.readinessGate ? ['task','Check & finish'] : ['quick-finish','Mark done']
   if (task.status !== 'pending') return ['task','View record']
   if (['heat','boil','beef','pork'].includes(task.readinessGate) || ['D26','D27'].includes(task.id)) return ['task','Check & start']
-  return task.blockers.length ? ['task','View checks'] : ['quick-start','Start task']
+  return ['quick-start','Start task']
 }
 
 function taskCard(task,plan,label,{ featured = false, preview = false } = {}) {
@@ -161,7 +161,7 @@ function taskCard(task,plan,label,{ featured = false, preview = false } = {}) {
       <div class="task-context"><span>${v(label)}</span><time>${slotTime(plan,task.status === 'pending' ? task.dueMinute ?? task.start : task.start)}</time></div>
       <h3>${v(task.title)}</h3>
       ${featured ? '<p>' + v(task.instructions) + '</p>' : ''}
-      ${task.blockers.length && !preview ? '<span class="task-waiting">' + (featured ? v(task.blockers[0]) : 'Checks pending') + '</span>' : ''}
+      ${task.blockers.length && !preview ? '<span class="task-waiting">' + 'Worth checking: ' + v(task.blockers[0]) + '</span>' : ''}
     </div>
     <div class="task-actions">
       ${task.status === 'skipped' ? button('restore-task','Restore',ID(task.id),'button small') : ''}
@@ -421,7 +421,9 @@ export function taskDialog(task,state,plan,now) {
   const active = task.status === 'active'
   const editable = pending || active
   const starts = startBlockers(task,state,plan,now)
-  const finishes = active ? finishBlockers(task,state,now) : []
+  const stops = active ? finishStops(task,state,now) : []
+  const notes = pending ? starts : active ? finishBlockers(task,state,now).filter(item => !stops.includes(item)) : []
+  const list = (heading,items,type) => items.length ? `<div class="gate-list${type}"><strong>${heading}</strong><ul>${items.map(item => '<li>' + v(item) + '</li>').join('')}</ul></div>` : ''
   const probeKeys = ({ beef:['BEEF'], pork:['PORK'], probeBoth:['BEEF','PORK'], probePork:['PORK'] })[gate] ?? []
   const confirmations = {
     heat:'I verified the oven reached the required temperature', boil:'The water has reached a rolling boil',
@@ -435,9 +437,8 @@ export function taskDialog(task,state,plan,now) {
   }
   return `<p class="dialog-meta">${slotTime(plan,task.start)}–${slotTime(plan,task.end)}${slotTime(plan,task.start) !== formatMinute(task.plannedStart) ? ' · Originally ' + formatMinute(task.plannedStart) : ''}</p>
     <p>${v(task.instructions)}</p>
-    ${pending && starts.length && plan.unconfirmed.length ? '<p>' + button('settings','Review kitchen checks','','text-link') + '</p>' : ''}
-    ${pending && starts.length ? '<ul class="gate-list">' + starts.map(item => '<li>' + v(item) + '</li>').join('') + '</ul>' : ''}
-    ${active && finishes.length ? '<ul class="gate-list">' + finishes.map(item => '<li>' + v(item) + '</li>').join('') + '</ul>' : ''}
+    ${list('Before you mark it done',stops,'')}
+    ${list('Worth checking',notes,' note-list')}
     ${record.actualStart != null ? '<p>Actual start ' + timeOf(record.actualStart) + (record.actualFinish == null ? '' : ' · Finished ' + timeOf(record.actualFinish)) + '</p>' : ''}
     ${record.skipped ? '<p><strong>Skipped</strong> ' + v(record.skipped) + '</p>' + button('restore-task','Restore to agenda',ID(task.id),'button primary') : ''}
     ${editable ? `<form id="task-form" data-id="${task.id}">

@@ -1,5 +1,5 @@
 import { potatoGrams } from '../data/recipes.js'
-import { defaultSettings, holdItems, preflight, prepTasks } from '../data/schedule.js'
+import { defaultSettings, holdItems, prepTasks } from '../data/schedule.js'
 
 export const safetyPairs = [[60,2700],[65,600],[70,120],[75,30],[80,6]]
 export const coreReady = readings => Array.isArray(readings) && readings.length >= 3
@@ -29,12 +29,8 @@ const gatedResource = {
   D01:'pork',D03:'pork',D05:'beef',D07:'beef',DREHEAT:'vegetables',
   DPIGPRE:'pigs',DPIGLOAD:'pigs',D22:'vegetables',D24R:'vegetables',D26:'sides',D27:'gravy',D31:'sprouts',D32:'york',D37:'york'
 }
-const preflightFor = {
-  D01:['supplier','weights','profile','ovens','probes','fridge','holding','portions','trays'],
-  D05:['supplier','weights','profile','ovens','probes','fridge','holding','portions','trays'],
-  DPIGPRE:['pigsPacket'],DPIGLOAD:['pigsPacket'],D22:['ovens','portions','trays'],DREHEAT:['trays','fridge'],D26:['hob','holding'],D32:['packet','ovens']
-}
 
+// Advice only. Nothing listed here stops a task or its timer from starting.
 export function startBlockers(task,state,plan,now) {
   if (!task || task.status !== 'pending') return []
   const blockers = []
@@ -49,7 +45,7 @@ export function startBlockers(task,state,plan,now) {
     const stamp = dependency.event === 'start' ? parent?.actualStart : parent?.actualFinish
     if (!elapsed(now,stamp,dependency.lag)) {
       const title = plan.byId[dependency.id].title
-      blockers.push(parent?.skipped ? 'Restore “' + title + '” in Completed and skipped.'
+      blockers.push(parent?.skipped ? 'You skipped “' + title + '”.'
         : stamp == null ? (dependency.event === 'start' ? 'Start' : 'Finish') + ' “' + title + '” first.'
         : 'Wait ' + Math.ceil((stamp + dependency.lag * 60000 - now) / 60000) + ' more min after “' + title + '”.')
     }
@@ -67,8 +63,6 @@ export function startBlockers(task,state,plan,now) {
   for (const [id,stamp,minutes] of actualGates[task.id] ?? []) {
     if (!elapsed(now,stamp,minutes)) blockers.push(id + ' needs an actual start and ' + minutes + ' full min.')
   }
-  const checks = [...(preflightFor[task.id] ?? [])]
-  for (const key of checks) if (!state.settings.confirmations[key]) blockers.push('Check in Settings · ' + preflight[key])
   const resource = plan.reservations.find(item => item.id === gatedResource[task.id])
   if (resource) {
     for (const id of resource.resources) {
@@ -86,10 +80,6 @@ export function startBlockers(task,state,plan,now) {
       && state.settings.guests * potatoGrams / 8000 > (state.settings.potatoKitKg ?? defaultSettings.potatoKitKg)) {
     blockers.push('This many potatoes won’t fit in the pan or on the tray. Check the size in Settings.')
   }
-  if (['D26','D01','D05'].includes(task.id)
-      && (!state.settings.available.HOLD || state.settings.capacities.HOLD < 8)) {
-    blockers.push('Verify sufficient safe hot-holding capacity in Settings.')
-  }
   if (['D26','D27','DREHEAT'].includes(task.id) && !state.tasks[task.id]?.readiness?.chilled) {
     blockers.push(task.id === 'DREHEAT' ? 'Confirm the potatoes were fully roasted and chilled safely yesterday.' : 'Confirm both dishes were cooled, refrigerated and stored safely.')
   }
@@ -98,9 +88,23 @@ export function startBlockers(task,state,plan,now) {
   if (task.id === 'D25' && r.D20?.crisp && !elapsed(now,r.D20.crisp.actualHeat,r.D20.crisp.minutes)) {
     blockers.push('Complete the chosen crackling finish from actual oven heat.')
   }
+  for (const [id,name,steps] of [['D21','beef',['D36','D40']],['D25','pork',['D38','D40']]]) {
+    if (steps.includes(task.id) && r[id]?.actualFinish == null) {
+      blockers.push('The ' + name + ' has no passing core temperature yet. Check it before you carve or serve it.')
+    }
+  }
   return [...new Set(blockers)]
 }
 
+// The only checks that hold back “Mark done”: meat cores, reheated food and low hot-hold readings.
+// Other tasks can still start while one of these is outstanding.
+export function finishStops(task,state,now) {
+  const always = ['beef','pork','earlyHold','beefHold','porkHold','service','steamingSides','pigsReady','crisp']
+  if (!always.includes(task.readinessGate)) return []
+  return finishBlockers(task,state,now).filter(message => message !== CRACKLING)
+}
+
+const CRACKLING = 'Confirm crackling is ready.'
 export function finishBlockers(task,state,now) {
   const record = state.tasks[task.id] ?? {}
   const ready = record.readiness ?? {}
@@ -123,7 +127,7 @@ export function finishBlockers(task,state,now) {
     case 'beef': if (!coreReady(ready.BEEF)) result.push('Enter safe held temperatures from three thick locations.'); break
     case 'pork':
       if (!coreReady(ready.PORK)) result.push('Enter safe held temperatures from three thick locations.')
-      explicit('Confirm crackling is ready.')
+      explicit(CRACKLING)
       break
     case 'steamingSides': explicit('Confirm both sides are steaming throughout.'); break
     case 'pancetta':

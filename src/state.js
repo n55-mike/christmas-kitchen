@@ -116,10 +116,10 @@ export function parseBackup(input) {
     if (plain(settings.available) && !Object.hasOwn(settings.available,'OUT')) settings.available.OUT = true
     for (const key of ['pigMinutes','pigTemp','pigPreheat']) if (!Object.hasOwn(settings,key)) settings[key] = defaultSettings[key]
   }
-  // v1.5.4 replaces the former four-hour default for the unchanged 2 kg joint.
+  // v1.5.4 replaced the four-hour default for the unchanged 2 kg joint and v1.5.5 lengthens it.
   // Never rewrite a custom profile, history, or an already-started roast.
   if (state.seedHash !== seedHash && !state.tasks?.D03?.actualStart
-      && state.settings?.porkMinutes === 240 && state.settings.weights?.PORK === 2000
+      && [240,140].includes(state.settings?.porkMinutes) && state.settings.weights?.PORK === 2000
       && state.settings.porkHigh === 220 && state.settings.porkLow === 160
       && state.settings.porkHighMin === 30) {
     state.settings.porkMinutes = defaultSettings.porkMinutes

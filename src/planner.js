@@ -150,6 +150,13 @@ function place(tasks, records, settings, midnight, preferred, now, missed) {
   return { result,cook,issues }
 }
 
+const impliedBy = {
+  D01:['D03','D04','D25'],D02:['D03','D04','D25'],D03:['D04','D25'],D04:['D25'],
+  D05:['D07','D08','D21'],D06:['D07','D08','D21'],D07:['D08','D21'],D08:['D21'],
+  DROOTPREP:['D18','D24R'],D18:['D24R'],D22:['D24R','DREHEAT'],
+  DPIGPRE:['DPIGLOAD','DPIGOUT'],DPIGLOAD:['DPIGTURN','DPIGOUT'],D32:['D37','D39']
+}
+
 function recordMissing(settings) {
   return Object.keys(preflight).filter(key => !settings.confirmations[key])
 }
@@ -188,6 +195,15 @@ export function plan(state = { settings:defaultSettings, tasks:{}, holds:{} }, n
           && workingMinute > preferred[task.id] + Math.max(1,task.activeDurationMin)) {
         preferred[task.id] = workingMinute
       }
+    }
+  }
+  // Starting a later step proves an unticked earlier one happened, so it stops being overdue.
+  // Meat removal is never assumed: its core temperature check stays on the list.
+  if (duePlan) for (const task of tasks) {
+    const record = state.tasks[task.id]
+    if (record?.actualStart != null || record?.skipped || missed.has(task.id)) continue
+    if (impliedBy[task.id]?.some(id => state.tasks[id]?.actualStart != null)) {
+      missed.set(task.id,duePlan[task.id])
     }
   }
   const crisp = state.tasks.D20?.crisp
@@ -328,7 +344,7 @@ export function plan(state = { settings:defaultSettings, tasks:{}, holds:{} }, n
         const parent = state.tasks[dependency.id]
         const actual = dependency.event === 'start' ? parent?.actualStart : parent?.actualFinish
         if (!Number.isFinite(actual) || state.tasks[task.id].actualStart < actual + dependency.lag * 60000) {
-          issues.push(task.id + ' recorded before the ' + dependency.id + ' readiness interval.')
+          warnings.push('“' + result[task.id].title + '” started before “' + result[dependency.id].title + '” was done.')
         }
       }
     }
