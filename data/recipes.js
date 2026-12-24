@@ -16,7 +16,7 @@ export const potatoGrams = 1750
 
 export const recipes = [
   {
-    id: 'PORK', title: 'Seasoned porchetta', category: 'Roasts', yield: '2 kg ordered joint', active: '40 min plus checks', passive: '4 h planned, plus 20–30 min rest',
+    id: 'PORK', title: 'Seasoned porchetta', category: 'Roasts', yield: '2 kg ordered joint', active: '40 min plus checks', passive: '2 h 20 min estimated, plus 20–30 min rest',
     equipment: 'Oven A, roasting tin and rack, clean probe, carving board',
     ingredients: [
       ingredient('pork', 'Seasoned porchetta', 2000, 'g', 'Meat order', { ordered: true }),

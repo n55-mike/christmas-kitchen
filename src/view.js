@@ -364,7 +364,7 @@ export function settingsView(state,plan,namespace,wakeStatus,voices) {
         ${field('Diners','guests',s.guests,'number','min="1" max="40" required')}
         ${field('Porchetta weight (g)','PORK',s.weights.PORK,'number','min="500" max="12000" required')}
         ${field('Beef weight (g)','BEEF',s.weights.BEEF,'number','min="500" max="12000" required')}
-        ${field('Pork load-to-removal estimate (min)','porkMinutes',s.porkMinutes,'number','min="190" max="600" required')}
+        ${field('Pork load-to-removal estimate (min)','porkMinutes',s.porkMinutes,'number','min="90" max="600" required')}
         ${field('Pork high setting (°C fan)','porkHigh',s.porkHigh,'number','min="140" max="240" required')}
         ${field('Pork low setting (°C fan)','porkLow',s.porkLow,'number','min="140" max="240" required')}
         ${field('Pork high phase (min)','porkHighMin',s.porkHighMin,'number','min="20" max="90" required')}

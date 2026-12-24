@@ -292,15 +292,15 @@ test('8b. Print renders all dishes, preparation and references; timer and safety
 test('Due controls show direct actions; checks and the rest of the agenda stay accessible', () => {
   const state = configured()
   let p = plan(state)
-  const due = todayView(state,p,at('12:15'),DAYS[2])
+  const due = todayView(state,p,at('13:50'),DAYS[2])
   assert.match(due,/data-phase="Due now"/)
-  assert.match(due,/data-action="quick-start" data-id="D01"/)
-  assert.match(due,/data-action="dismiss-task" data-id="D01"/)
-  state.tasks.D01 = { actualStart:at('12:15') }
+  assert.match(due,/data-action="quick-start" data-id="D05"/)
+  assert.match(due,/data-action="dismiss-task" data-id="D05"/)
+  state.tasks.D05 = { actualStart:at('13:50') }
   p = plan(state)
-  const active = todayView(state,p,at('12:22'),DAYS[2])
+  const active = todayView(state,p,at('13:52'),DAYS[2])
   assert.match(active,/data-phase="In progress"/)
-  assert.match(active,/data-action="quick-finish" data-id="D01"/)
+  assert.match(active,/data-action="quick-finish" data-id="D05"/)
   assert.deepEqual(taskAction({...p.byId.D03,blockers:[]}),['task','Check & start'])
   assert.deepEqual(taskAction({...p.byId.D21,blockers:[]}),['task','Check & start'])
   assert.deepEqual(taskAction({...p.byId.D40,status:'active',blockers:[]}),['task','Check & finish'])
@@ -495,10 +495,10 @@ test('Three-day workload, recipe dates and print plan agree, including collectio
   const p = plan(state)
   const all = [...prepTasks,...p.tasks]
   const totals = DAYS.map(day => all.filter(t => t.day === day).reduce((sum,t) => sum + t.activeDurationMin,0))
-  assert.deepEqual(totals,[185,183,208])
+  assert.deepEqual(totals,[185,183,203])
   const printed = printView(state,p)
   const summaries = ['09:30–15:35 · 3 hr 5 min including collection and shopping',
-    '3 hr 3 min hands-on','3 hr 28 min hands-on across the day']
+    '3 hr 3 min hands-on','3 hr 23 min hands-on across the day']
   for (const [i,day] of DAYS.entries()) {
     assert.ok(todayView(state,p,at('09:00'),day).includes(summaries[i]))
     assert.ok(printed.includes(summaries[i]))
@@ -506,7 +506,7 @@ test('Three-day workload, recipe dates and print plan agree, including collectio
   const early = prepTasks.filter(t => t.day === DAYS[0]).map(t => t.id)
   for (const id of ['P2416','P2403','P2405','P2306']) assert.ok(early.includes(id))
   assert.equal(prepTasks.some(t => t.recipeId === 'ROOT'),false)
-  assert.equal(start(p,'DROOTPREP'),minute('13:05'))
+  assert.equal(start(p,'DROOTPREP'),minute('14:45'))
   assert.ok(end(p,'D03') <= start(p,'DROOTPREP') && end(p,'DROOTPREP') < start(p,'D04'))
   assert.ok(p.byId.D18.dependencies.some(d => d.id === 'DROOTPREP'))
   assert.equal(clock(p),'18:00')
@@ -754,4 +754,35 @@ test('Upgrade from 1.5.2 preserves existing shopping and prep ticks and history'
   assert.equal(state.settings.pigMinutes,25)
   assert.equal(state.history[0].before.pigMinutes,25)
   assert.deepEqual(parseBackup(makeBackup(state)).state,state)
+})
+
+
+test('The revised 2 kg porchetta profile preserves the oven handoffs and dinner at 18:00', () => {
+  const s = configured()
+  const p = plan(s)
+  assert.equal(s.settings.porkMinutes,140)
+  assert.equal(start(p,'D05'),minute('13:50'))
+  assert.equal(end(p,'D03'),minute('14:40'))
+  assert.equal(start(p,'D04'),minute('15:10'))
+  assert.equal(start(p,'D25'),minute('17:00'))
+  assert.equal(clock(p),'18:00')
+  clean(p)
+  assert.match(recipesView(s,'','PORK'),/140 min estimated/)
+  assert.deepEqual(parseBackup(makeBackup(s)).state,s)
+})
+
+test('Existing four-hour default is updated without losing prep, shopping or custom settings', () => {
+  const old = configured({porkMinutes:240})
+  old.seedHash = 'b656ceb3'
+  old.checked['shop:potatoes'] = true
+  old.prep.P2301 = londonInstant(DAYS[0],'09:30')
+  const migrated = parseBackup(old).state
+  assert.equal(migrated.settings.porkMinutes,140)
+  assert.deepEqual(migrated.checked,old.checked)
+  assert.deepEqual(migrated.prep,old.prep)
+  assert.equal(clock(plan(migrated)),'18:00')
+  assert.equal(parseBackup({...old,settings:{...old.settings,porkMinutes:250}}).state.settings.porkMinutes,250)
+  assert.equal(parseBackup({...old,settings:{...old.settings,weights:{...old.settings.weights,PORK:3000}}}).state.settings.porkMinutes,240)
+  old.tasks.D03 = completed('12:55','13:00')
+  assert.equal(parseBackup(old).state.settings.porkMinutes,240)
 })

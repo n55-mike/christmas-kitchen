@@ -36,7 +36,7 @@ function settingsOK(settings) {
     && settings.porkHigh >= settings.porkLow && settings.beefHigh >= settings.beefLow
     && integer(settings.porkHighMin,20,90) && integer(settings.beefHighMin,15,90)
     && safeText(settings.supplier) && safeText(settings.voice)
-    && integer(settings.porkMinutes,190,600) && integer(settings.beefMinutes,130,480)
+    && integer(settings.porkMinutes,90,600) && integer(settings.beefMinutes,130,480)
     && integer(settings.yorkMin,1,90) && integer(settings.yorkMax,settings.yorkMin,90)
     && integer(settings.yorkTemp,80,250) && integer(settings.yorkTransition,5,90)
     && integer(settings.pigMinutes,10,90) && integer(settings.pigTemp,80,250) && integer(settings.pigPreheat,5,90)
@@ -115,6 +115,14 @@ export function parseBackup(input) {
     if (!plain(settings)) continue
     if (plain(settings.available) && !Object.hasOwn(settings.available,'OUT')) settings.available.OUT = true
     for (const key of ['pigMinutes','pigTemp','pigPreheat']) if (!Object.hasOwn(settings,key)) settings[key] = defaultSettings[key]
+  }
+  // v1.5.4 replaces the former four-hour default for the unchanged 2 kg joint.
+  // Never rewrite a custom profile, history, or an already-started roast.
+  if (state.seedHash !== seedHash && !state.tasks?.D03?.actualStart
+      && state.settings?.porkMinutes === 240 && state.settings.weights?.PORK === 2000
+      && state.settings.porkHigh === 220 && state.settings.porkLow === 160
+      && state.settings.porkHighMin === 30) {
+    state.settings.porkMinutes = defaultSettings.porkMinutes
   }
   state.eveStartedAt ??= null
   if (!settingsOK(state.settings)
