@@ -257,7 +257,7 @@ test('8a. Separate storage namespaces, validated round-trip, migration, merge, r
   v1.schema = 1
   delete v1.reminders
   delete v1.settings.porkHigh
-  assert.equal(parseBackup(v1).state.settings.porkHigh,220)
+  assert.equal(parseBackup(v1).state.settings.porkHigh,200)
   assert.match(writeState(null,'live',state),/memory only/)
   assert.match(loadState(null,'live').error,/could not be read/)
   assert.deepEqual(freshState().checked,{})
@@ -797,7 +797,7 @@ test('The revised 2 kg porchetta profile preserves the oven handoffs and dinner 
 })
 
 test('Existing four-hour default is updated without losing prep, shopping or custom settings', () => {
-  const old = configured({porkMinutes:240})
+  const old = configured({porkMinutes:240,porkHigh:220})
   old.seedHash = 'b656ceb3'
   old.checked['shop:potatoes'] = true
   old.prep.P2301 = londonInstant(DAYS[0],'09:30')
@@ -813,7 +813,7 @@ test('Existing four-hour default is updated without losing prep, shopping or cus
 })
 
 test('A saved v1.5.4 pork time moves to the earlier start, unless it was customised or the roast has begun', () => {
-  const old = configured({porkMinutes:140,mute:true})
+  const old = configured({porkMinutes:140,porkHigh:220,mute:true})
   old.seedHash = 'v154seed'
   old.checked['shop:potatoes'] = true
   old.prep.P2301 = londonInstant(DAYS[0],'09:30')
@@ -864,8 +864,22 @@ test('Recipe text, settings and schedule give the same meat times, and planned s
   const s = configured()
   const p = plan(s)
   assert.match(recipesView(s,'','BEEF'),/200°C fan for 20 minutes, then turn down to 160°C for about 80 minutes/)
-  assert.match(recipesView(s,'','PORK'),/220°C fan for 30 minutes, then turn down to 160°C for about 135 minutes/)
+  assert.match(recipesView(s,'','PORK'),/200°C fan for 30 minutes, then turn down to 160°C for about 135 minutes/)
   assert.equal(start(p,'D21') - end(p,'D07'),s.settings.beefMinutes)
   assert.equal(start(p,'D25') - end(p,'D03'),s.settings.porkMinutes)
   for (const task of p.tasks) assert.equal(task.start,task.plannedStart,task.id)
+})
+
+test('A saved 220°C pork start moves to 200°C fan, unless customised or already roasting', () => {
+  const old = configured({porkHigh:220})
+  old.seedHash = 'v158seed'
+  old.checked['shop:potatoes'] = true
+  const moved = parseBackup(old).state
+  assert.equal(moved.settings.porkHigh,200)
+  assert.equal(moved.settings.porkMinutes,165)
+  assert.deepEqual(moved.checked,old.checked)
+  assert.match(plan(moved).byId.D01.instructions,/200°C fan/)
+  assert.equal(parseBackup({...old,settings:{...old.settings,porkHigh:230}}).state.settings.porkHigh,230)
+  old.tasks.D03 = completed('14:10','14:15')
+  assert.equal(parseBackup(old).state.settings.porkHigh,220)
 })

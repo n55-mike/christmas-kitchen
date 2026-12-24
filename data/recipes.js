@@ -25,7 +25,7 @@ export const recipes = [
     advance: 'On Christmas Eve, dry the skin on a tray in the fridge if the butcher says it’s OK. Keep the pork away from ready-to-eat food and leave the string on.',
     steps: [
       ['D02', 'Unwrap the pork and pat it dry. Set it on a rack in a roasting tin. The butcher has seasoned it with garlic and herbs. Add oil or salt to the skin only if the butcher recommends it.'],
-      ['D03', 'Start at 220°C fan for 30 minutes, then turn the oven down to 160°C. Check the centre well before you expect it to be done. Follow the butcher’s safe cooking instructions if they differ.'],
+      ['D03', 'Start at 200°C fan for 30 minutes, then turn the oven down to 160°C. Check the centre well before you expect it to be done. Follow the butcher’s safe cooking instructions if they differ.'],
       ['D20', 'Check several thick spots with a clean probe. Avoid pockets of fat. Look for 70°C for 2 minutes or an equivalent time and temperature. If it’s cooked early, turn the oven down to 80°C fan and leave the pork in, keeping it above 63°C. To finish the crackling, turn the oven up to 220°C about 30 minutes before the pork comes out. Give it 10–20 minutes once hot and keep an eye on it.'],
       ['D25', 'Rest the pork uncovered somewhere warm until you carve, for at least 20 minutes. Leaving it uncovered keeps the crackling crisp. Save the tin juices and skim off the fat. Check that it stays safely hot.'],
       ['D38', 'Carve at the last minute and tip the juices from the board into the gravy.']

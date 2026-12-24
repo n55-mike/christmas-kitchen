@@ -1,4 +1,4 @@
-const CACHE = 'christmas-kitchen-public-v1.5.8'
+const CACHE = 'christmas-kitchen-public-v1.5.9'
 const shell = [
   './','./index.html','./style.css','./manifest.webmanifest',
   './icons/icon-192.png','./icons/icon-512.png','./icons/maskable.png','./icons/apple.png','./icons/evergreen.svg',

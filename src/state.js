@@ -124,6 +124,13 @@ export function parseBackup(input) {
       && state.settings.porkHighMin === 30) {
     state.settings.porkMinutes = defaultSettings.porkMinutes
   }
+  // v1.5.9 starts the pork at 200°C fan, the fan equivalent of 220°C.
+  if (state.seedHash !== seedHash && !state.tasks?.D03?.actualStart
+      && state.settings?.porkMinutes === defaultSettings.porkMinutes && state.settings.weights?.PORK === 2000
+      && state.settings.porkHigh === 220 && state.settings.porkLow === 160
+      && state.settings.porkHighMin === 30) {
+    state.settings.porkHigh = defaultSettings.porkHigh
+  }
   // The butcher's medium rare timing (20 + 80 min) replaces the v1.5.5 and v1.5.6 defaults.
   if (state.seedHash !== seedHash && !state.tasks?.D07?.actualStart
       && [145,80].includes(state.settings?.beefMinutes) && state.settings.weights?.BEEF === 2000

@@ -97,7 +97,7 @@ const day = (id, time, duration, title, instructions, recipeId, dependencies = [
     resources:[], earliestStart:0, latestFinish:null, adjustable:true })
 
 export const cookingTasks = [
-  day('D01','13:40',5,'Preheat oven A','Set A to 220°C fan immediately. Check probes, trays and refrigeration.','PORK',[],null,30),
+  day('D01','13:40',5,'Preheat oven A','Set A to 200°C fan immediately. Check probes, trays and refrigeration.','PORK',[],null,30),
   day('D02','13:50',15,'Prepare the porchetta','Pat dry, keep ties intact and insert a clean probe. Place on rack in tin; wash hands, board and utensils.','PORK',[edge('D01')]),
   day('D03','14:10',5,'Load porchetta into oven A','Verify actual oven heat and load. The high roast starts once the joint is in.','PORK',[edge('D01',30,'start'),edge('D02')],'heat',30),
   day('DROOTPREP','14:25',15,'Prepare the carrots and parsnips','Use a clean board. Peel and cut the parsnips into batons. Trim the carrots and halve any large ones. Cover and chill until it’s time to season them.','ROOT',[edge('D03')]),
@@ -146,7 +146,7 @@ export const cookingTasks = [
 
 // Calendars reserve exclusive appliances across the intervening active steps.
 export const bookings = [
-  { id:'pork', steps:['D03', 'D04'], resources:['A'], from:'D01', to:'D25', temperatures:[['D01',220],['D04',160]], label:'Porchetta' },
+  { id:'pork', steps:['D03', 'D04'], resources:['A'], from:'D01', to:'D25', temperatures:[['D01',200],['D04',160]], label:'Porchetta' },
   { id:'york', steps:['D37'], resources:['A'], from:'D32', to:'D39', temperatures:[['D32',200]], label:'Yorkshire puddings' },
   { id:'beef', steps:['D07', 'D08'], resources:['B'], from:'D05', to:'D21', temperatures:[['D05',200],['D08',160]], label:'Rolled rib of beef' },
   { id:'vegetables', steps:['D24R', 'DREHEAT', 'D28R', 'D30H', 'DPOTOUT'], resources:['B'], from:'D22', to:'D33R', temperatures:[['D22',190]], label:'Carrots, parsnips and roast potatoes' },
@@ -159,7 +159,7 @@ export const bookings = [
 export const nominalMinutes = 18 * 60
 export const defaultSettings = {
   date:DAYS[2], serve:'18:00', guests:8, weights:{PORK:2000,BEEF:2000}, supplier:'', porkMinutes:165, beefMinutes:100,
-  porkHigh:220, porkLow:160, porkHighMin:30, beefHigh:200, beefLow:160, beefHighMin:20,
+  porkHigh:200, porkLow:160, porkHighMin:30, beefHigh:200, beefLow:160, beefHighMin:20,
   yorkMin:7, yorkMax:7, yorkTemp:200, yorkTransition:20,
   pigMinutes:25, pigTemp:180, pigPreheat:30,
   available:{A:true,B:true,OUT:true,H1:true,H2:true,H3:true,H4:true,HOLD:true},
