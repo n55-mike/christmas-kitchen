@@ -34,7 +34,7 @@ function configure(settings) {
   changeLag('D39','D37',settings.yorkMin)
   byId.D32.passiveDurationMin = settings.yorkTransition
   byId.D37.passiveDurationMin = [settings.yorkMin,settings.yorkMax]
-  byId.D32.instructions = 'Verify oven A is free and set it to ' + settings.yorkTemp + '°C. Confirm actual heat before loading.'
+  byId.D32.instructions = 'Oven A should already be set. Check it’s free and at ' + settings.yorkTemp + '°C. Confirm actual heat before loading.'
   byId.D37.instructions = 'Verify ' + settings.yorkTemp + '°C, load frozen puddings and time ' + settings.yorkMin
     + (settings.yorkMax !== settings.yorkMin ? '–' + settings.yorkMax : '') + ' min as directed on the packet.'
   byId.D37.instructions += ' Tap Mark done as soon as the tray goes in to start the timer.'

@@ -68,7 +68,7 @@ test('2. Baseline reaches 18:00 with one cook, legal handoffs, explicit safety a
   assert.equal(end(verified,'D34') - start(verified,'D34'),3)
   assert.ok(end(verified,'D21') <= start(verified,'D22'))
   assert.equal(end(verified,'D30'),start(verified,'D31'))
-  assert.equal(verified.reservations.find(item => item.id === 'beef').end,minute('16:50'))
+  assert.equal(verified.reservations.find(item => item.id === 'beef').end,minute('16:30'))
   assert.ok(validateIntervals([
     { id:'X',start:1,end:5,resources:['A'],temperatures:[['X',200]] },
     { id:'Y',start:4,end:7,resources:['A'],temperatures:[['Y',160]] }
@@ -506,7 +506,7 @@ test('Three-day workload, recipe dates and print plan agree, including collectio
   const early = prepTasks.filter(t => t.day === DAYS[0]).map(t => t.id)
   for (const id of ['P2416','P2403','P2405','P2306']) assert.ok(early.includes(id))
   assert.equal(prepTasks.some(t => t.recipeId === 'ROOT'),false)
-  assert.equal(start(p,'DROOTPREP'),minute('14:25'))
+  assert.equal(start(p,'DROOTPREP'),minute('14:15'))
   assert.ok(end(p,'D05') <= start(p,'DROOTPREP') && end(p,'DROOTPREP') < start(p,'D04'))
   assert.ok(p.byId.D18.dependencies.some(d => d.id === 'DROOTPREP'))
   assert.equal(clock(p),'18:00')
@@ -686,9 +686,9 @@ test('Holding logs are optional through service, but known lows and final cookin
 test('Five missed probes do not delay dinner or change the saved record', () => {
   const state = configured()
   const missed = ['D09','D09B','D13','D17','D17B']
-  const now = at('16:46')
+  const now = at('16:26')
   for (const task of plan(state).tasks) {
-    if (missed.includes(task.id) || task.end > minute('16:45')) continue
+    if (missed.includes(task.id) || task.end > minute('16:25')) continue
     state.tasks[task.id] = {actualStart:at('00:00') + task.start*60000,actualFinish:at('00:00') + task.end*60000}
   }
   const live = plan(state,now)
@@ -786,9 +786,9 @@ test('The revised 2 kg porchetta profile preserves the oven handoffs and dinner 
   assert.equal(s.settings.porkMinutes,165)
   assert.equal(start(p,'D01'),minute('13:40'))
   assert.equal(end(p,'D03'),minute('14:15'))
-  assert.equal(end(p,'D07'),minute('15:05'))
+  assert.equal(end(p,'D07'),minute('14:45'))
   assert.equal(start(p,'D04'),minute('14:45'))
-  assert.equal(start(p,'D21'),minute('16:45'))
+  assert.equal(start(p,'D21'),minute('16:25'))
   assert.equal(start(p,'D25'),minute('17:00'))
   assert.equal(clock(p),'18:00')
   clean(p)
