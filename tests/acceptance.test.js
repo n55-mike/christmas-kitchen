@@ -724,7 +724,7 @@ test('Pigs in blankets are on the list, scalable and allocated only to the outdo
   assert.match(todayView(s,p,at('12:00'),DAYS[2]),/Pigs in blankets/)
   assert.equal(p.forecast,p.target)
   assert.deepEqual(p.reservations.find(r=>r.id==='pigs').resources,['OUT'])
-  assert.deepEqual([start(p,'DPIGPRE'),start(p,'DPIGLOAD'),start(p,'DPIGTURN'),start(p,'DPIGOUT')],[minute('16:30'),minute('17:24'),minute('17:38'),minute('17:52')])
+  assert.deepEqual([start(p,'DPIGPRE'),start(p,'DPIGLOAD'),start(p,'DPIGTURN'),start(p,'DPIGOUT')],[minute('16:35'),minute('17:24'),minute('17:38'),minute('17:52')])
   assert.equal(start(p,'D39'),minute('17:54'))
   for (const mins of [25,28,30]) {
     const next = plan(configured({pigMinutes:mins}))
@@ -734,12 +734,12 @@ test('Pigs in blankets are on the list, scalable and allocated only to the outdo
   }
   s.settings.available.OUT = false
   assert.ok(plan(s).issues.some(i=>i.includes('unavailable OUT')))
-  assert.ok(startBlockers(p.byId.DPIGPRE,s,p,at('16:30')).some(i=>i.includes('unavailable')))
+  assert.ok(startBlockers(p.byId.DPIGPRE,s,p,at('16:35')).some(i=>i.includes('unavailable')))
 })
 
 test('Pigs timing follows the real load, readiness is explicit, and dinner waits for them', () => {
   const s = configured()
-  s.tasks.DPIGPRE = completed('16:30','16:28')
+  s.tasks.DPIGPRE = completed('16:35','16:28')
   s.tasks.DPIGLOAD = completed('17:25','17:27',{readiness:{confirmed:true}})
   s.tasks.DPIGTURN = completed('17:39','17:40')
   s.tasks.D34 = completed('17:35','17:38')
@@ -858,4 +858,14 @@ test('Starting a later step clears the unticked steps before it, but never a mea
   assert.equal(p.byId.D21.status,'pending')
   assert.equal(p.byId.D25.status,'pending')
   assert.deepEqual(parseBackup(makeBackup(s)).state,s)
+})
+
+test('Recipe text, settings and schedule give the same meat times, and planned slots never collide', () => {
+  const s = configured()
+  const p = plan(s)
+  assert.match(recipesView(s,'','BEEF'),/200°C fan for 20 minutes, then turn down to 160°C for about 80 minutes/)
+  assert.match(recipesView(s,'','PORK'),/220°C fan for 30 minutes, then turn down to 160°C for about 135 minutes/)
+  assert.equal(start(p,'D21') - end(p,'D07'),s.settings.beefMinutes)
+  assert.equal(start(p,'D25') - end(p,'D03'),s.settings.porkMinutes)
+  for (const task of p.tasks) assert.equal(task.start,task.plannedStart,task.id)
 })

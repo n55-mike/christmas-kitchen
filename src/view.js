@@ -291,10 +291,10 @@ function recipeFor(recipe,s) {
   if (!['BEEF','PORK'].includes(recipe.id)) return recipe
   const pork = recipe.id === 'PORK'
   const key = pork ? 'pork' : 'beef'
-  const profile = 'Roast at ' + s[key+'High'] + '°C fan for ' + s[key+'HighMin'] + ' minutes, then turn down to ' + s[key+'Low'] + '°C.'
+  const profile = 'Roast at ' + s[key+'High'] + '°C fan for ' + s[key+'HighMin'] + ' minutes, then turn down to ' + s[key+'Low'] + '°C for about ' + (s[key+'Minutes'] - s[key+'HighMin']) + ' minutes.'
   const steps = recipe.steps.map(([id,text]) => [id,id === (pork ? 'D03' : 'D07') ? profile + ' Check the core before the estimated finish. Follow the butcher’s safe instructions.' : text])
   return { ...recipe, steps, yield:(s.weights[recipe.id]/1000) + ' kg joint',
-    passive:s[key+'Minutes'] + ' min estimated, plus ' + (pork ? '20–30 min' : 'at least 20 min') + ' rest' }
+    passive:s[key+'Minutes'] + ' min estimated, plus ' + 'at least 20 min rest' }
 }
 
 function recipeMethod(recipe,interactive) {

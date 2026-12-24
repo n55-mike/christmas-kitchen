@@ -43,7 +43,7 @@ function configure(settings) {
   // Work backwards from the desired finish when the packet differs from the default.
   byId.DPIGLOAD.plannedStart = minute('17:24') + 25 - settings.pigMinutes
   byId.DPIGTURN.plannedStart = byId.DPIGLOAD.plannedStart + byId.DPIGLOAD.activeDurationMin + Math.floor(settings.pigMinutes / 2)
-  byId.DPIGPRE.plannedStart = Math.min(minute('16:25'),byId.DPIGLOAD.plannedStart - settings.pigPreheat - 5)
+  byId.DPIGPRE.plannedStart = Math.min(minute('16:35'),byId.DPIGLOAD.plannedStart - settings.pigPreheat - 5)
   changeLag('DPIGLOAD','DPIGPRE',settings.pigPreheat)
   changeLag('DPIGTURN','DPIGLOAD',Math.floor(settings.pigMinutes / 2))
   changeLag('DPIGOUT','DPIGLOAD',settings.pigMinutes)
