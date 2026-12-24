@@ -36,7 +36,7 @@ function settingsOK(settings) {
     && settings.porkHigh >= settings.porkLow && settings.beefHigh >= settings.beefLow
     && integer(settings.porkHighMin,20,90) && integer(settings.beefHighMin,15,90)
     && safeText(settings.supplier) && safeText(settings.voice)
-    && integer(settings.porkMinutes,90,600) && integer(settings.beefMinutes,130,480)
+    && integer(settings.porkMinutes,90,600) && integer(settings.beefMinutes,40,480)
     && integer(settings.yorkMin,1,90) && integer(settings.yorkMax,settings.yorkMin,90)
     && integer(settings.yorkTemp,80,250) && integer(settings.yorkTransition,5,90)
     && integer(settings.pigMinutes,10,90) && integer(settings.pigTemp,80,250) && integer(settings.pigPreheat,5,90)
@@ -123,6 +123,13 @@ export function parseBackup(input) {
       && state.settings.porkHigh === 220 && state.settings.porkLow === 160
       && state.settings.porkHighMin === 30) {
     state.settings.porkMinutes = defaultSettings.porkMinutes
+  }
+  // v1.5.6 follows the butcher's medium rare timing for the unchanged 2 kg rib.
+  if (state.seedHash !== seedHash && !state.tasks?.D07?.actualStart
+      && state.settings?.beefMinutes === 145 && state.settings.weights?.BEEF === 2000
+      && state.settings.beefHigh === 200 && state.settings.beefLow === 160
+      && state.settings.beefHighMin === 20) {
+    state.settings.beefMinutes = defaultSettings.beefMinutes
   }
   state.eveStartedAt ??= null
   if (!settingsOK(state.settings)

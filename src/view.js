@@ -294,7 +294,7 @@ function recipeFor(recipe,s) {
   const profile = 'Roast at ' + s[key+'High'] + '°C fan for ' + s[key+'HighMin'] + ' minutes, then turn down to ' + s[key+'Low'] + '°C.'
   const steps = recipe.steps.map(([id,text]) => [id,id === (pork ? 'D03' : 'D07') ? profile + ' Check the core before the estimated finish. Follow the butcher’s safe instructions.' : text])
   return { ...recipe, steps, yield:(s.weights[recipe.id]/1000) + ' kg joint',
-    passive:s[key+'Minutes'] + ' min estimated, plus ' + (pork ? '20–30' : '25–35') + ' min rest' }
+    passive:s[key+'Minutes'] + ' min estimated, plus ' + (pork ? '20–30 min' : 'at least 20 min') + ' rest' }
 }
 
 function recipeMethod(recipe,interactive) {
@@ -371,9 +371,9 @@ export function settingsView(state,plan,namespace,wakeStatus,voices) {
         ${field('Beef high setting (°C fan)','beefHigh',s.beefHigh,'number','min="140" max="240" required')}
         ${field('Beef low setting (°C fan)','beefLow',s.beefLow,'number','min="140" max="240" required')}
         ${field('Beef high phase (min)','beefHighMin',s.beefHighMin,'number','min="15" max="90" required')}
-        ${field('Beef load-to-removal estimate (min)','beefMinutes',s.beefMinutes,'number','min="130" max="480" required')}
+        ${field('Beef load-to-removal estimate (min)','beefMinutes',s.beefMinutes,'number','min="40" max="480" required')}
       </div><label>Supplier cooking, high/low profile and use-by notes<textarea name="supplier" rows="3" maxlength="4000">${v(s.supplier)}</textarea></label>
-      <p>For rolled beef and pork, verify several thick points at 70°C for 2 minutes or a supported equivalent. Changing a prediction does not change the temperature requirement.</p></div></details>
+      <p>For the pork, check several thick points at 70°C for 2 minutes or a supported equivalent. For medium rare beef, take it out at 50–52°C in the centre.</p></div></details>
       ${group('appliance-setup','Ovens and hob','Two indoor ovens · outdoor oven · four rings')}<div class="fields">
       ${Object.entries(resourceLabels).map(([id,label]) => '<div>' + check(label + ' available','available-' + id,s.available[id]) +
         (s.capacities[id] != null && id !== 'HOLD' ? field('Verified food load (kg)','capacity-' + id,s.capacities[id],'number','step="0.01" min="0" max="50" required') : '') + '</div>').join('')}</div>
@@ -446,10 +446,11 @@ export function taskDialog(task,state,plan,now) {
         const full = ['beef','pork'].includes(gate)
         const existing = record.readiness?.[id] ?? []
         return `<fieldset><legend>${v(dishName(id))} probe readings</legend>
-          ${full ? '<p>Enter the lowest stable temperature and actual seconds held at each of three thick points. Clean the probe between joints.</p>' : ''}
+          ${gate === 'beef' ? '<p>Enter the lowest reading you can find in the centre. The other two are optional.</p>' : full ? '<p>Enter the lowest stable temperature and actual seconds held at each of three thick points. Clean the probe between joints.</p>' : ''}
           ${Array.from({length:full ? 3 : 1},(_,index) => '<div class="fields">'
             + field('Point ' + (index + 1) + ' (°C)',id + '-temp-' + index,existing[index]?.temp ?? '','number','min="-20" max="150" step="0.1"')
-            + field('Seconds held',id + '-hold-' + index,existing[index]?.seconds ?? (full ? '' : 0),'number','min="0" max="3600"') + '</div>').join('')}</fieldset>`
+            + (id === 'BEEF' ? '<input type="hidden" name="BEEF-hold-' + index + '" value="0">'
+              : field('Seconds held',id + '-hold-' + index,existing[index]?.seconds ?? (full ? '' : 0),'number','min="0" max="3600"')) + '</div>').join('')}</fieldset>`
       }).join('')}
       ${task.id === 'DREHEAT' ? check('I fully roasted the potatoes, chilled them within two hours and kept them at 5°C or below. This is their first reheat.','chilled',record.readiness?.chilled) : ''}
       ${['D26','D27'].includes(task.id) ? check('Both dishes were promptly refrigerated, kept at 5°C or lower, and are within the safe storage window','chilled',record.readiness?.chilled) : ''}
@@ -481,7 +482,7 @@ export function taskDialog(task,state,plan,now) {
 
 export function holdDialog(state,from) {
   const relevant = holdDishes(from)
-  return `<p>Use a clean probe. Hold hot food at 63°C or above. If below, assess how long it has been out of safe holding. Chill promptly where safe or reheat once until steaming throughout if appropriate. Discard if safety is uncertain.</p>
+  return `<p>Use a clean probe. Hold hot food at 63°C or above. If below, assess how long it has been out of safe holding. Chill promptly where safe or reheat once until steaming throughout if appropriate. Discard if safety is uncertain. Medium rare beef will read lower while it rests. Serve it within two hours of leaving the oven.</p>
     <form id="hold-form" data-return="${v(from)}">${relevant.map(id => {
       const prior = state.holds[id]?.at(-1)
       return '<div class="hold-row">' + field(dishName(id) + ' (°C)',id,'','number','min="-20" max="150" step="0.1"')

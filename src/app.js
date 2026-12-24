@@ -380,8 +380,7 @@ function applyTask(task,intent,fromDialog = false) {
       if (['sidesOn','graviesOn'].includes(key)) addTimer(id === 'D26' ? 'Check reheated sides' : 'Check reheated gravies',15,now,id + '-' + key)
     }
     if (['D21','D25'].includes(id)) {
-      addTimer(id === 'D21' ? 'Check beef holding after rest' : 'Check pork holding after rest',
-        id === 'D21' ? 35 : 30,now,id + '-hold')
+      if (id === 'D25') addTimer('Check pork holding after rest',30,now,id + '-hold')
       const key = id === 'D21' ? 'BEEF' : 'PORK'
       if (state.timers['probe-' + key]) state.timers['probe-' + key].status = 'cancelled'
     }

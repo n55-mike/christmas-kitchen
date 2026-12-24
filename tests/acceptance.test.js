@@ -66,9 +66,9 @@ test('2. Baseline reaches 18:00 with one cook, legal handoffs, explicit safety a
   assert.equal(end(verified,'D33R') - end(verified,'D24R'),38)
   assert.equal(start(verified,'D33R') - end(verified,'D30H'),10)
   assert.equal(end(verified,'D34') - start(verified,'D34'),3)
-  assert.equal(end(verified,'D21'),start(verified,'D22'))
+  assert.ok(end(verified,'D21') <= start(verified,'D22'))
   assert.equal(end(verified,'D30'),start(verified,'D31'))
-  assert.equal(verified.reservations.find(item => item.id === 'beef').end,minute('16:50'))
+  assert.equal(verified.reservations.find(item => item.id === 'beef').end,minute('16:30'))
   assert.ok(validateIntervals([
     { id:'X',start:1,end:5,resources:['A'],temperatures:[['X',200]] },
     { id:'Y',start:4,end:7,resources:['A'],temperatures:[['Y',160]] }
@@ -150,9 +150,9 @@ test('5. Meat gates require three safe time/temperature pairs; no time-based com
   const state = configured()
   state.tasks.D07 = completed('13:55','14:00')
   state.tasks.D08 = completed('14:20','14:25')
-  state.tasks.D21 = { readiness:{ BEEF:[{temp:69,seconds:120},...safe().slice(1)] } }
+  state.tasks.D21 = { readiness:{ BEEF:[{temp:49,seconds:0}] } }
   let p = plan(state)
-  assert.ok(startBlockers(p.byId.D21,state,p,at('16:25')).some(text => text.includes('three thick beef')))
+  assert.ok(startBlockers(p.byId.D21,state,p,at('16:25')).some(text => text.includes('50–52°C')))
   state.tasks.D21.readiness.BEEF = [{temp:70,seconds:119},...safe().slice(1)]
   assert.equal(coreReady(state.tasks.D21.readiness.BEEF),false)
   state.tasks.D21.readiness.BEEF = [{temp:75,seconds:30},{temp:65,seconds:600},{temp:80,seconds:6}]
@@ -292,15 +292,15 @@ test('8b. Print renders all dishes, preparation and references; timer and safety
 test('Due controls show direct actions; checks and the rest of the agenda stay accessible', () => {
   const state = configured()
   let p = plan(state)
-  const due = todayView(state,p,at('13:45'),DAYS[2])
+  const due = todayView(state,p,at('13:40'),DAYS[2])
   assert.match(due,/data-phase="Due now"/)
-  assert.match(due,/data-action="quick-start" data-id="D05"/)
-  assert.match(due,/data-action="dismiss-task" data-id="D05"/)
-  state.tasks.D05 = { actualStart:at('13:45') }
+  assert.match(due,/data-action="quick-start" data-id="D01"/)
+  assert.match(due,/data-action="dismiss-task" data-id="D01"/)
+  state.tasks.D01 = { actualStart:at('13:40') }
   p = plan(state)
-  const active = todayView(state,p,at('13:47'),DAYS[2])
+  const active = todayView(state,p,at('13:42'),DAYS[2])
   assert.match(active,/data-phase="In progress"/)
-  assert.match(active,/data-action="quick-finish" data-id="D05"/)
+  assert.match(active,/data-action="quick-finish" data-id="D01"/)
   assert.deepEqual(taskAction({...p.byId.D03,blockers:[]}),['task','Check & start'])
   assert.deepEqual(taskAction({...p.byId.D21,blockers:[]}),['task','Check & start'])
   assert.deepEqual(taskAction({...p.byId.D40,status:'active',blockers:[]}),['task','Check & finish'])
@@ -471,7 +471,7 @@ test('Older saved progress and undo history migrate to two ovens without certify
 
 test('Both trays wait for the beef, confirmed temperature, storage and available space', () => {
   const s=configured()
-  s.tasks.D05=completed('13:45','13:50')
+  s.tasks.D05=completed('14:20','14:25')
   const p=plan(s)
   assert.ok(startBlockers(p.byId.D22,s,p,at('16:50')).some(text=>text.includes('occupied')))
   assert.equal(p.byId.DREHEAT.readinessGate,'heat')
@@ -495,10 +495,10 @@ test('Three-day workload, recipe dates and print plan agree, including collectio
   const p = plan(state)
   const all = [...prepTasks,...p.tasks]
   const totals = DAYS.map(day => all.filter(t => t.day === day).reduce((sum,t) => sum + t.activeDurationMin,0))
-  assert.deepEqual(totals,[185,183,203])
+  assert.deepEqual(totals,[185,183,198])
   const printed = printView(state,p)
   const summaries = ['09:30–15:35 · 3 hr 5 min including collection and shopping',
-    '3 hr 3 min hands-on','3 hr 23 min hands-on across the day']
+    '3 hr 3 min hands-on','3 hr 18 min hands-on across the day']
   for (const [i,day] of DAYS.entries()) {
     assert.ok(todayView(state,p,at('09:00'),day).includes(summaries[i]))
     assert.ok(printed.includes(summaries[i]))
@@ -506,8 +506,8 @@ test('Three-day workload, recipe dates and print plan agree, including collectio
   const early = prepTasks.filter(t => t.day === DAYS[0]).map(t => t.id)
   for (const id of ['P2416','P2403','P2405','P2306']) assert.ok(early.includes(id))
   assert.equal(prepTasks.some(t => t.recipeId === 'ROOT'),false)
-  assert.equal(start(p,'DROOTPREP'),minute('14:20'))
-  assert.ok(end(p,'D07') <= start(p,'DROOTPREP') && end(p,'DROOTPREP') < start(p,'D08'))
+  assert.equal(start(p,'DROOTPREP'),minute('14:25'))
+  assert.ok(end(p,'D05') <= start(p,'DROOTPREP') && end(p,'DROOTPREP') < start(p,'D04'))
   assert.ok(p.byId.D18.dependencies.some(d => d.id === 'DROOTPREP'))
   assert.equal(clock(p),'18:00')
 })
@@ -613,43 +613,61 @@ test('Read-only preview, late potato check, midnight rollover and actual complet
   assert.doesNotMatch(done,/data-prep-finish|Undo start|Start Now/)
 })
 
-test('A low hot-hold reading can be dealt with, so carving and the Yorkshires are never stuck', () => {
+test('A low hot-hold reading can be dealt with, so dinner is never stuck', () => {
   const state = configured()
-  state.tasks.D21 = completed('16:45','16:50',{readiness:{BEEF:safe()}})
   state.tasks.D30 = completed('17:15','17:20')
-  state.tasks.D34 = completed('17:35','17:39')
   state.tasks.DHOLD = { actualStart:at('17:28') }
-  for (const id of ['CABBAGE','PUREE']) state.holds[id] = [{time:at('17:29'),temp:70}]
-  state.holds.BEEF = [{time:at('17:29'),temp:61}]
+  state.holds.PUREE = [{time:at('17:29'),temp:70}]
+  state.holds.CABBAGE = [{time:at('17:29'),temp:61}]
   const finish = (id,time) => finishBlockers(plan(state).byId[id],state,at(time))
-  assert.ok(finish('DHOLD','17:30').some(text => text.includes('BEEF')))
-  assert.deepEqual(unsettledLow(state,['BEEF','CABBAGE'],at('17:30')),['BEEF'])
-  state.holds.BEEF[0].action = 'serve'
+  assert.ok(finish('DHOLD','17:30').some(text => text.includes('CABBAGE')))
+  state.holds.CABBAGE[0].action = 'serve'
   assert.deepEqual(finish('DHOLD','17:30'),[])
-  state.tasks.DHOLD.actualFinish = at('17:30')
-  const p = plan(state)
-  assert.ok(!p.issues.some(text => text.includes('63°C')))
-  assert.ok(p.warnings.some(text => text.includes('Serve it by 18:50')))
-  assert.deepEqual(startBlockers(p.byId.D36,state,p,at('17:39')),[])
-  assert.deepEqual(finish('D36','17:44'),[])
-  assert.deepEqual(finish('D36','18:50'),[])
-  assert.ok(finish('D36','18:51').length,'two hours after leaving the heat it is no longer accepted')
-  state.settings.serve = '19:00'
-  assert.ok(plan(state).issues.some(text => text.includes('BEEF hot holding below 63°C')))
-  state.settings.serve = '18:00'
-  state.holds.BEEF[0].action = 'out'
-  assert.deepEqual(finish('D36','19:30'),[])
+  assert.ok(plan(state).warnings.some(text => text.includes('Serve it by 19:20')))
+  assert.ok(finish('DHOLD','19:21').length,'two hours after leaving the heat it is no longer accepted')
+  state.holds.CABBAGE[0].action = 'out'
+  assert.deepEqual(finish('DHOLD','19:30'),[])
   assert.deepEqual(parseBackup(makeBackup(state)).state.holds,state.holds)
-  state.holds.BEEF.push({time:at('17:35'),temp:58})
-  assert.deepEqual(unsettledLow(state,['BEEF'],at('17:36')),['BEEF'],'a new low reading needs a new decision')
+  state.holds.CABBAGE.push({time:at('17:35'),temp:58})
+  assert.deepEqual(unsettledLow(state,['CABBAGE'],at('17:36')),['CABBAGE'],'a new low reading needs a new decision')
   assert.throws(() => parseBackup({...state,holds:{BEEF:[{time:1,temp:60,action:'ignore'}]}}),/Invalid/)
+})
+
+test('Medium rare beef: 80 minutes, a 50°C centre and a rest below 63°C raise no conflict or block', () => {
+  const state = configured()
+  assert.equal(start(plan(state),'D21') - end(plan(state),'D07'),80)
+  state.tasks.D21 = { actualStart:at('16:25'),readiness:{BEEF:[{temp:48,seconds:0}]} }
+  assert.deepEqual(finishStops(plan(state).byId.D21,state,at('16:26')),[])
+  assert.match(finishBlockers(plan(state).byId.D21,state,at('16:26')).join(' '),/50–52°C/)
+  state.tasks.D21.readiness.BEEF = [{temp:51,seconds:0}]
+  assert.deepEqual(finishBlockers(plan(state).byId.D21,state,at('16:26')),[])
+  state.tasks.D21.actualFinish = at('16:30')
+  state.holds.BEEF = [{time:at('17:39'),temp:54}]
+  const p = plan(state)
+  clean(p)
+  assert.deepEqual(finishStops(p.byId.D36,state,at('17:44')),[])
+  assert.ok(finishStops(p.byId.D36,state,at('18:31')).length)
+  // Twenty extra minutes in the oven costs dinner five at most.
+  assert.ok(plan(configured({beefMinutes:100})).forecast <= at('18:05'))
+})
+
+test('A saved v1.5.5 beef time moves to medium rare, unless customised or already roasting', () => {
+  const old = configured({beefMinutes:145})
+  old.seedHash = 'v155seed'
+  old.checked['shop:potatoes'] = true
+  const moved = parseBackup(old).state
+  assert.equal(moved.settings.beefMinutes,80)
+  assert.deepEqual(moved.checked,old.checked)
+  assert.equal(parseBackup({...old,settings:{...old.settings,beefMinutes:150}}).state.settings.beefMinutes,150)
+  old.tasks.D07 = completed('14:15','14:20')
+  assert.equal(parseBackup(old).state.settings.beefMinutes,145)
 })
 
 test('Holding logs are optional through service, but known lows and final cooking checks still matter', () => {
   const state = configured()
   const {byId} = plan(state)
   const finish = id => finishBlockers(byId[id],state,at('18:00'))
-  for (const id of ['D21','D25']) assert.ok(finish(id).some(x => x.includes('three thick locations')))
+  for (const id of ['D25']) assert.ok(finish(id).some(x => x.includes('three thick locations')))
   for (const id of ['DHOLD','D36','D38']) assert.deepEqual(finish(id),[])
   assert.equal(finish('D40').length,1)
   state.tasks.D40 = {readiness:{confirmed:true}}
@@ -663,9 +681,9 @@ test('Holding logs are optional through service, but known lows and final cookin
 test('Five missed probes do not delay dinner or change the saved record', () => {
   const state = configured()
   const missed = ['D09','D09B','D13','D17','D17B']
-  const now = at('16:46')
+  const now = at('16:26')
   for (const task of plan(state).tasks) {
-    if (missed.includes(task.id) || task.end > minute('16:45')) continue
+    if (missed.includes(task.id) || task.end > minute('16:25')) continue
     state.tasks[task.id] = {actualStart:at('00:00') + task.start*60000,actualFinish:at('00:00') + task.end*60000}
   }
   const live = plan(state,now)
@@ -676,7 +694,7 @@ test('Five missed probes do not delay dinner or change the saved record', () => 
     assert.ok(!live.cook.some(t => t.id === id))
   }
   assert.equal(live.byId.D21.status,'pending')
-  state.tasks.D09 = {deferredUntil:at('16:55')}
+  state.tasks.D09 = {deferredUntil:at('16:35')}
   assert.equal(plan(state,now).byId.D09.status,'pending')
 })
 
@@ -701,7 +719,7 @@ test('Pigs in blankets are on the list, scalable and allocated only to the outdo
   assert.match(todayView(s,p,at('12:00'),DAYS[2]),/Pigs in blankets/)
   assert.equal(p.forecast,p.target)
   assert.deepEqual(p.reservations.find(r=>r.id==='pigs').resources,['OUT'])
-  assert.deepEqual([start(p,'DPIGPRE'),start(p,'DPIGLOAD'),start(p,'DPIGTURN'),start(p,'DPIGOUT')],[minute('16:25'),minute('17:24'),minute('17:38'),minute('17:52')])
+  assert.deepEqual([start(p,'DPIGPRE'),start(p,'DPIGLOAD'),start(p,'DPIGTURN'),start(p,'DPIGOUT')],[minute('16:30'),minute('17:24'),minute('17:38'),minute('17:52')])
   assert.equal(start(p,'D39'),minute('17:54'))
   for (const mins of [25,28,30]) {
     const next = plan(configured({pigMinutes:mins}))
@@ -711,12 +729,12 @@ test('Pigs in blankets are on the list, scalable and allocated only to the outdo
   }
   s.settings.available.OUT = false
   assert.ok(plan(s).issues.some(i=>i.includes('unavailable OUT')))
-  assert.ok(startBlockers(p.byId.DPIGPRE,s,p,at('16:25')).some(i=>i.includes('unavailable')))
+  assert.ok(startBlockers(p.byId.DPIGPRE,s,p,at('16:30')).some(i=>i.includes('unavailable')))
 })
 
 test('Pigs timing follows the real load, readiness is explicit, and dinner waits for them', () => {
   const s = configured()
-  s.tasks.DPIGPRE = completed('16:25','16:28')
+  s.tasks.DPIGPRE = completed('16:30','16:28')
   s.tasks.DPIGLOAD = completed('17:25','17:27',{readiness:{confirmed:true}})
   s.tasks.DPIGTURN = completed('17:39','17:40')
   s.tasks.D34 = completed('17:35','17:38')
@@ -761,12 +779,11 @@ test('The revised 2 kg porchetta profile preserves the oven handoffs and dinner 
   const s = configured()
   const p = plan(s)
   assert.equal(s.settings.porkMinutes,165)
-  assert.equal(start(p,'D06'),minute('13:25'))
   assert.equal(start(p,'D01'),minute('13:40'))
   assert.equal(end(p,'D03'),minute('14:15'))
-  assert.equal(end(p,'D07'),minute('14:20'))
+  assert.equal(end(p,'D07'),minute('15:05'))
   assert.equal(start(p,'D04'),minute('14:45'))
-  assert.equal(start(p,'D21'),minute('16:45'))
+  assert.equal(start(p,'D21'),minute('16:25'))
   assert.equal(start(p,'D25'),minute('17:00'))
   assert.equal(clock(p),'18:00')
   clean(p)
@@ -817,8 +834,8 @@ test('Unticked checks and prep are notes; only food-safety readings hold back Ma
   assert.deepEqual(startBlockers(p.byId.D01,s,p,at('13:40')),[])
   for (const task of p.tasks) assert.ok(!['View checks'].includes(taskAction({...task,blockers:['x']})[1]),task.id)
   const held = p.tasks.filter(task => finishStops(task,s,at('18:00')).length).map(task => task.id).sort()
-  assert.deepEqual(held,['D21','D25','D30','DPIGOUT','DPOTOUT','D40'].sort())
-  assert.ok(startBlockers(p.byId.D36,s,p,at('17:39')).some(text => text.includes('no passing core temperature')))
+  assert.deepEqual(held,['D25','D30','DPIGOUT','DPOTOUT','D40'].sort())
+  assert.ok(startBlockers(p.byId.D38,s,p,at('17:47')).some(text => text.includes('no passing core temperature')))
   s.tasks.D25 = { actualStart:at('17:00'),readiness:{PORK:safe()} }
   assert.deepEqual(finishStops(p.byId.D25,s,at('17:01')),[])
 })

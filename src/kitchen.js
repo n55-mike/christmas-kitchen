@@ -4,6 +4,9 @@ import { defaultSettings, holdItems, prepTasks } from '../data/schedule.js'
 export const safetyPairs = [[60,2700],[65,600],[70,120],[75,30],[80,6]]
 export const coreReady = readings => Array.isArray(readings) && readings.length >= 3
   && readings.every(reading => safetyPairs.some(([temp,seconds]) => reading.temp >= temp && reading.seconds >= seconds))
+// Medium rare is a matter of taste, so this target is a note and never holds anything back.
+export const beefReady = readings => Array.isArray(readings) && readings.length > 0
+  && readings.every(reading => reading.temp >= 50)
 const elapsed = (now,start,minutes) => Number.isFinite(start) && now >= start + minutes * 60000
 
 
@@ -21,7 +24,8 @@ export function lowHoldSettled(state,id,now) {
   if (!check || check.temp >= 63) return false
   if (check.action === 'out') return true
   const limit = serveBy(state,id)
-  return check.action === 'serve' && limit != null && check.time >= limit - HOLD_LIMIT && now <= limit
+  // Medium rare beef rests well below 63°C, so only the two-hour limit applies to it.
+  return (check.action === 'serve' || (id === 'BEEF' && check.action == null)) && limit != null && check.time >= limit - HOLD_LIMIT && now <= limit
 }
 export const unsettledLow = (state,ids,now) =>
   ids.filter(id => state.holds[id]?.at(-1)?.temp < 63 && !lowHoldSettled(state,id,now))
@@ -83,27 +87,26 @@ export function startBlockers(task,state,plan,now) {
   if (['D26','D27','DREHEAT'].includes(task.id) && !state.tasks[task.id]?.readiness?.chilled) {
     blockers.push(task.id === 'DREHEAT' ? 'Confirm the potatoes were fully roasted and chilled safely yesterday.' : 'Confirm both dishes were cooled, refrigerated and stored safely.')
   }
-  if (task.id === 'D21' && !coreReady(r.D21?.readiness?.BEEF)) blockers.push('Record passing time and temperature at three thick beef locations.')
+  if (task.id === 'D21' && !beefReady(r.D21?.readiness?.BEEF)) blockers.push(BEEF_TARGET)
   if (task.id === 'D25' && !coreReady(r.D25?.readiness?.PORK)) blockers.push('Record passing time and temperature at three thick pork locations.')
   if (task.id === 'D25' && r.D20?.crisp && !elapsed(now,r.D20.crisp.actualHeat,r.D20.crisp.minutes)) {
     blockers.push('Complete the chosen crackling finish from actual oven heat.')
   }
-  for (const [id,name,steps] of [['D21','beef',['D36','D40']],['D25','pork',['D38','D40']]]) {
-    if (steps.includes(task.id) && r[id]?.actualFinish == null) {
-      blockers.push('The ' + name + ' has no passing core temperature yet. Check it before you carve or serve it.')
-    }
+  if (['D38','D40'].includes(task.id) && r.D25?.actualFinish == null) {
+    blockers.push('The pork has no passing core temperature yet. Check it before you carve or serve it.')
   }
   return [...new Set(blockers)]
 }
 
-// The only checks that hold back “Mark done”: meat cores, reheated food and low hot-hold readings.
+// The only checks that hold back “Mark done”: the pork core, reheated food and low hot-hold readings.
 // Other tasks can still start while one of these is outstanding.
 export function finishStops(task,state,now) {
-  const always = ['beef','pork','earlyHold','beefHold','porkHold','service','steamingSides','pigsReady','crisp']
+  const always = ['pork','earlyHold','beefHold','porkHold','service','steamingSides','pigsReady','crisp']
   if (!always.includes(task.readinessGate)) return []
   return finishBlockers(task,state,now).filter(message => message !== CRACKLING)
 }
 
+const BEEF_TARGET = 'Look for 50–52°C in the centre before the beef comes out.'
 const CRACKLING = 'Confirm crackling is ready.'
 export function finishBlockers(task,state,now) {
   const record = state.tasks[task.id] ?? {}
@@ -124,7 +127,7 @@ export function finishBlockers(task,state,now) {
       break
     case 'probePork': if (state.tasks.D25?.actualFinish == null) addChecks('PORK'); break
     case 'boil': explicit('Confirm the actual rolling boil.'); break
-    case 'beef': if (!coreReady(ready.BEEF)) result.push('Enter safe held temperatures from three thick locations.'); break
+    case 'beef': if (!beefReady(ready.BEEF)) result.push(BEEF_TARGET); break
     case 'pork':
       if (!coreReady(ready.PORK)) result.push('Enter safe held temperatures from three thick locations.')
       explicit(CRACKLING)
